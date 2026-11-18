@@ -11,6 +11,7 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.Cry_Legende.sHAuctions.DialogBlindness;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
@@ -210,11 +211,10 @@ public final class DialogManager {
         ActionButton cancel = button(messages.getRaw(base + "annuler", "&c&lAnnuler"), state, ACTION_CANCEL, placeholders);
 
         // titre vide : l'icône d'avertissement du client reste seule sur sa ligne, le titre est la première ligne du corps
-        DialogBase dialogBase = DialogBase.builder(Component.empty())
+        DialogBase dialogBase = DialogBlindness.stayOpen(DialogBase.builder(Component.empty()))
                 // Échap = bouton « Annuler » : le client lance son action, la saisie est annulée proprement.
                 .canCloseWithEscape(true)
-                // fermé au clic : le client ne retire pas son écran d'attente quand le serveur ferme le dialogue
-                .afterAction(DialogBase.DialogAfterAction.CLOSE)
+                // gardé ouvert au clic : le dialogue suivant (erreur, écran d'après) le remplace sans clignoter, sinon il est fermé
                 .body(body)
                 .inputs(List.of(input))
                 .build();
