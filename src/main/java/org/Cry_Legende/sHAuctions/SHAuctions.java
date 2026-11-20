@@ -29,12 +29,10 @@ import org.Cry_Legende.sHAuctions.task.RealTimeLoreUpdateTask;
 import org.Cry_Legende.sHAuctions.util.SerializationUtil;
 
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder; // Pour la vérification générale
-import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -71,14 +69,6 @@ public class SHAuctions extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
-        long startTime = System.currentTimeMillis();
-        PluginDescriptionFile pdf = getDescription();
-
-        getLogger().info("------------------------------------");
-        getLogger().info(ChatColor.GREEN + pdf.getName() + " v" + pdf.getVersion());
-        getLogger().info("Author: " + String.join(", ", pdf.getAuthors()));
-        getLogger().info("------------------------------------");
-
         SerializationUtil.init(getLogger());
 
         if (!loadConfigurations()) {
@@ -86,7 +76,6 @@ public class SHAuctions extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        getLogger().info("Configurations loaded successfully.");
         blindness = new DialogBlindness(this, configManager.getBoolean("dialogues.aveugler-pendant-dialogues", true));
 
         economyProvider = new EconomyProvider(this);
@@ -99,7 +88,6 @@ public class SHAuctions extends JavaPlugin {
                 getLogger().info("Vault economy integration is disabled in config.yml.");
             }
         } else {
-            getLogger().info("Vault & Economy plugin hooked successfully: " + economyProvider.getEconomyName());
         }
 
         databaseManager = new DatabaseManager(this);
@@ -130,7 +118,6 @@ public class SHAuctions extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        getLogger().info("Database initialized successfully.");
 
         permissionManager = new PermissionManager(this);
         guiManager = new GUIManager(this);
@@ -143,7 +130,6 @@ public class SHAuctions extends JavaPlugin {
                 configManager.getString("reseau.canal", "shauctions"));
             auctionManager.setShared(sharedFlows);
         }
-        getLogger().info("Core managers initialized.");
 
         try {
             if (getCommand("hdv") != null) {
@@ -163,7 +149,6 @@ public class SHAuctions extends JavaPlugin {
         } else {
             getLogger().severe("Command 'shauctions' is not defined in plugin.yml! Admin command will not be registered.");
         }
-        getLogger().info("Commands registered.");
 
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new InventoryClickListener(this), this);
@@ -175,7 +160,6 @@ public class SHAuctions extends JavaPlugin {
         if (sharedFlows != null) {
             sharedFlows.enable();
         }
-        getLogger().info("Listeners registered.");
 
         scheduleExpirationTask();
         serverAuctions.enable();
@@ -184,31 +168,21 @@ public class SHAuctions extends JavaPlugin {
         // Rafraîchissement du lore toutes les 2s (40 ticks) : le temps restant en secondes reste
         // lisible tout en divisant par 2 la charge par rapport à 20 ticks.
         realTimeLoreUpdateTask.runTaskTimer(this, 40L, 40L);
-        getLogger().info("RealTimeLoreUpdateTask started.");
 
-
-        long endTime = System.currentTimeMillis();
-        getLogger().info(ChatColor.GREEN + pdf.getName() + " has been enabled successfully in " + (endTime - startTime) + "ms!");
-        getLogger().info("------------------------------------");
     }
 
     @Override
     public void onDisable() {
-        PluginDescriptionFile pdf = getDescription();
-
         if (dialogManager != null) {
             dialogManager.shutdown();
         }
         if (blindness != null) {
             blindness.shutdown();
         }
-        getLogger().info("------------------------------------");
-        getLogger().info(ChatColor.RED + pdf.getName() + " disabling...");
 
         if (expirationTask != null) {
             expirationTask.cancel();
             expirationTask = null;
-            getLogger().info("ExpirationTask cancelled.");
         }
         if (serverAuctions != null) {
             serverAuctions.disable();
@@ -219,7 +193,6 @@ public class SHAuctions extends JavaPlugin {
         }
         if (realTimeLoreUpdateTask != null && !realTimeLoreUpdateTask.isCancelled()) {
             realTimeLoreUpdateTask.cancel();
-            getLogger().info("RealTimeLoreUpdateTask cancelled.");
         }
 
         if (databaseManager != null) {
@@ -243,8 +216,6 @@ public class SHAuctions extends JavaPlugin {
             guiManager.getOpenMenus().clear();
         }
 
-        getLogger().info(ChatColor.RED + pdf.getName() + " has been disabled.");
-        getLogger().info("------------------------------------");
         instance = null;
     }
 
@@ -265,7 +236,6 @@ public class SHAuctions extends JavaPlugin {
         }
         expirationTask = new ExpirationTask(this);
         expirationTask.runTaskTimer(this, 20L * 60, intervalTicks);
-        getLogger().info("ExpirationTask started (Interval: " + (intervalTicks / 20) + "s).");
     }
 
     /**

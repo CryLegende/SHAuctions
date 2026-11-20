@@ -54,7 +54,6 @@ public class MessageManager {
                 plugin.getLogger().log(Level.SEVERE, "Could not save messages.yml after adding defaults", e);
             }
             apply(loaded);
-            plugin.getLogger().info("messages.yml loaded successfully.");
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("messages.yml illisible (" + e.getMessage() + ") : messages du jar utilisés, fichier non modifié.");
             YamlConfiguration fallback = new YamlConfiguration();

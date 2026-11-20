@@ -42,7 +42,6 @@ public class EconomyProvider {
             this.vaultEnabled = false;
             return false;
         }
-        plugin.getLogger().info("Successfully hooked into Vault economy: " + economy.getName());
         return true;
     }
 

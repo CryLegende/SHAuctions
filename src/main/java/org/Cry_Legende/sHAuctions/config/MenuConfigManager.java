@@ -44,7 +44,6 @@ public class MenuConfigManager {
             // Inatteignable hors mode strict
             plugin.getLogger().severe(e.getFile() + " : " + e.getMessage());
         }
-        plugin.getLogger().info(menuDefinitions.size() + " menu definitions loaded.");
     }
 
     /** Lit tous les menus dans une table à part ; le premier fichier illisible interrompt la lecture. */
@@ -111,7 +110,6 @@ public class MenuConfigManager {
                 MenuDefinition definition = parseMenuDefinition(menuName, menuConfig, menuFile);
                 if (definition != null) {
                     loaded.put(menuName, definition);
-                    plugin.getLogger().info("Loaded menu: " + menuName);
                 }
             } catch (Exception e) {
                 if (strict) {

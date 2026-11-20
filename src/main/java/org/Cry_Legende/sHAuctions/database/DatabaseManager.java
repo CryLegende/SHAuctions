@@ -46,7 +46,6 @@ public class DatabaseManager {
                 plugin.getLogger().severe("Failed to establish a valid initial database connection through connector.");
                 return false;
             }
-            plugin.getLogger().info("Database connector initialized and initial connection seems valid for: " + dbFileName);
 
             createTables();
 
@@ -203,7 +202,6 @@ public class DatabaseManager {
             // Index pour accélérer les requêtes chaudes (idempotent : IF NOT EXISTS).
             createIndexes(stmt);
 
-            plugin.getLogger().info("Database tables checked/created successfully.");
 
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Error creating database tables!", e);

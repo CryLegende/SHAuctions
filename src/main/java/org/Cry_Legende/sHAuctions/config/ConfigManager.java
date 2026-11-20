@@ -47,7 +47,6 @@ public class ConfigManager {
                 plugin.getLogger().log(Level.SEVERE, "Could not save config.yml after adding defaults", e);
             }
             config = loaded;
-            plugin.getLogger().info("config.yml loaded successfully.");
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("config.yml illisible (" + e.getMessage() + ") : valeurs du jar utilisées, fichier non modifié.");
             YamlConfiguration fallback = new YamlConfiguration();

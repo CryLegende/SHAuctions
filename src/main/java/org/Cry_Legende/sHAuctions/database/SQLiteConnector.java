@@ -31,7 +31,6 @@ public class SQLiteConnector {
      * Méthode interne pour établir ou réétablir la connexion.
      */
     private void establishConnection() throws SQLException {
-        plugin.getLogger().info("[DB Connector] Attempting to establish SQLite connection to: " + dbPath);
         try {
             Class.forName("org.sqlite.JDBC");
             String url = "jdbc:sqlite:" + dbPath;
@@ -41,7 +40,6 @@ public class SQLiteConnector {
             // dans les méthodes DAO spécifiques qui en ont besoin.
             // connection.setAutoCommit(true);
             applyPragmas();
-            plugin.getLogger().info("[DB Connector] SQLite connection established successfully. AutoCommit: " + connection.getAutoCommit());
         } catch (ClassNotFoundException e) {
             plugin.getLogger().log(Level.SEVERE, "SQLite JDBC driver not found!", e);
             throw new SQLException("SQLite JDBC driver not found", e);
@@ -121,7 +119,6 @@ public class SQLiteConnector {
                     plugin.getLogger().info("[DB Connector] Closing SQLite connection.");
                     connection.close();
                     if (connection.isClosed()) {
-                        plugin.getLogger().info("[DB Connector] SQLite connection successfully closed.");
                     } else {
                         plugin.getLogger().warning("[DB Connector] SQLite connection.close() called, but isClosed() is still false!");
                     }
