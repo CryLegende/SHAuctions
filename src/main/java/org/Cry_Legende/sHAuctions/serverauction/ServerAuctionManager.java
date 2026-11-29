@@ -19,7 +19,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
@@ -476,12 +475,10 @@ public final class ServerAuctionManager {
         String template = messages().getMessage(key, false, ph);
         TextComponent line = plugin.getAuctionManager().itemAnnouncement(template, item, label(item), auction ? "/hdv encheres" : "/hdv",
             messages().getMessage(key + "_hover", false));
-        Sound sound = ConfigManager.sound(config().getString(section(auction ? Kind.ENCHERE : Kind.VENTE) + "son-annonce", ""));
+        String sound = config().getString(section(auction ? Kind.ENCHERE : Kind.VENTE) + "son-annonce", "");
         for (Player online : Bukkit.getOnlinePlayers()) {
             online.spigot().sendMessage(line);
-            if (sound != null) {
-                online.playSound(online.getLocation(), sound, 1.0f, 1.0f);
-            }
+            config().play(online, sound);
         }
     }
 

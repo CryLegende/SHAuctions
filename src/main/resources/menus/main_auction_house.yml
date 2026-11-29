@@ -212,8 +212,6 @@ items:
 
 # Options spécifiques au menu
 options:
-  # Son joué à l'ouverture du menu (nom du son Bukkit)
-  open_sound: "BLOCK_CHEST_OPEN"
   # Si la pagination est gérée par ce menu pour les items d'enchères
   paginated_auction_items: true
   # (D'autres options peuvent être ajoutées ici et récupérées via menuDefinition.getOption())

@@ -132,10 +132,21 @@ public class MessageManager {
 
     public void sendMessage(CommandSender sender, String key) {
         sender.sendMessage(getMessage(key));
+        playRefusal(sender, key);
     }
 
     public void sendMessage(CommandSender sender, String key, Map<String, String> placeholders) {
         sender.sendMessage(getMessage(key, true, placeholders));
+        playRefusal(sender, key);
+    }
+
+    /** Message de refus (clé listée dans misc.sound_refus_messages) : le joueur seul entend le son misc.sound_refus. */
+    private void playRefusal(CommandSender sender, String key) {
+        if (!(sender instanceof Player player)) return;
+        ConfigManager cfg = plugin.getConfigManager();
+        if (cfg != null && cfg.getStringList("misc.sound_refus_messages").contains(key)) {
+            cfg.play(player, cfg.getString("misc.sound_refus"));
+        }
     }
 
     public void sendMessageNoPrefix(CommandSender sender, String key) {

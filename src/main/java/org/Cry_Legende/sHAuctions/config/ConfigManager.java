@@ -8,6 +8,7 @@ import org.bukkit.Sound;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
@@ -151,6 +152,30 @@ public class ConfigManager {
 
     public FileConfiguration getRawConfig() {
         return config;
+    }
+
+    /**
+     * Joue un son de la config au joueur : NOM, ou NOM;volume;hauteur (NOM seul = volume et hauteur à 1, comme avant).
+     * Vide ou none : aucun son.
+     */
+    public void play(Player player, String spec) {
+        if (player == null || spec == null || spec.isBlank() || spec.trim().equalsIgnoreCase("none")) return;
+        String[] parts = spec.split(";");
+        Sound sound = sound(parts[0]);
+        if (sound == null) {
+            plugin.getLogger().warning("Invalid sound name in config: " + spec);
+            return;
+        }
+        float volume = 1.0f;
+        float pitch = 1.0f;
+        try {
+            if (parts.length > 1) volume = Float.parseFloat(parts[1].trim());
+            if (parts.length > 2) pitch = Float.parseFloat(parts[2].trim());
+        } catch (NumberFormatException e) {
+            plugin.getLogger().warning("Invalid sound volume or pitch in config: " + spec);
+            return;
+        }
+        player.playSound(player.getLocation(), sound, volume, pitch);
     }
 
     /**

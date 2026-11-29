@@ -99,6 +99,3 @@ items:
   '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '52': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-
-options:
-  open_sound: "BLOCK_CHEST_OPEN"

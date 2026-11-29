@@ -204,7 +204,8 @@ encheres-serveur:
   # Un lot lancé (enchère ou vente du serveur) depuis moins de ce nombre d'heures n'est pas retiré au sort, sauf s'il ne
   # reste aucun autre lot tirable (0 = aucune limite)
   repetition-minimale-heures: 24
-  # Son joué à chaque joueur avec l'annonce d'une nouvelle enchère du serveur (vide = aucun son)
+  # Son joué à chaque joueur avec l'annonce d'une nouvelle enchère du serveur : NOM_DU_SON;volume;hauteur (vide = aucun son,
+  # BLOCK_NOTE_BLOCK_BELL;1.0;1.0 pour le son d'annonce du serveur)
   son-annonce: ""
   # Lots, tirés au sort à chaque enchère au prorata de leur poids :
   #   id              nom court (/shauctions launch, logs, planning)
@@ -276,7 +277,8 @@ ventes-serveur:
   # Un lot lancé (enchère ou vente du serveur) depuis moins de ce nombre d'heures n'est pas retiré au sort, sauf s'il ne
   # reste aucun autre lot tirable (0 = aucune limite)
   repetition-minimale-heures: 24
-  # Son joué à chaque joueur avec l'annonce d'une nouvelle vente du serveur (vide = aucun son)
+  # Son joué à chaque joueur avec l'annonce d'une nouvelle vente du serveur : NOM_DU_SON;volume;hauteur (vide = aucun son,
+  # BLOCK_NOTE_BLOCK_BELL;1.0;1.0 pour le son d'annonce du serveur)
   son-annonce: ""
   # Lots, tirés au sort à chaque vente au prorata de leur poids :
   #   id              nom court (/shauctions launch vente, logs, planning)
@@ -390,12 +392,71 @@ misc:
   allow_admin_cancel: true
   # Logguer les transactions (achats) dans la console
   log_transactions: true
-  # Son joué lors d'un achat réussi (vide pour aucun son)
+  # Sons, au format NOM_DU_SON;volume;hauteur (NOM_DU_SON seul = volume et hauteur à 1). Vide ou none : aucun son.
   # Voir: https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/Sound.html
-  sound_on_purchase: ENTITY_PLAYER_LEVELUP
-  sound_on_sell: ENTITY_EXPERIENCE_ORB_PICKUP
-  sound_on_cancel: BLOCK_ANVIL_LAND
-  sound_on_expire_claim: ENTITY_ITEM_PICKUP
+  # Achat réussi (l'acheteur)
+  sound_on_purchase: "ENTITY_EXPERIENCE_ORB_PICKUP;0.35;1.2"
+  # Mise en vente, mise placée, objet vendu ou enchère remportée par un acheteur (le vendeur ou l'enchérisseur)
+  sound_on_sell: "ENTITY_EXPERIENCE_ORB_PICKUP;0.35;1.2"
+  # Vente ou enchère annulée par son vendeur
+  sound_on_cancel: "ENTITY_EXPERIENCE_ORB_PICKUP;0.35;1.2"
+  # Invendu récupéré
+  sound_on_expire_claim: "ENTITY_EXPERIENCE_ORB_PICKUP;0.35;1.2"
+  # Enchère remportée (le gagnant, même quand le lot part dans ses invendus)
+  sound_on_bid_won: "ENTITY_PLAYER_LEVELUP;0.5;1.0"
+  # Enchère dépassée par une autre mise (celui qui est dépassé, remboursé aussitôt)
+  sound_on_outbid: "BLOCK_NOTE_BLOCK_BASS;0.35;0.6"
+  # Changement de page, sous-menu, retour, bouton Fermer (ouvrir l'hôtel des ventes par commande ne fait aucun bruit)
+  sound_navigation: "ITEM_BOOK_PAGE_TURN;0.8;1.0"
+  # Action refusée, jouée avec les messages listés juste en dessous
+  sound_refus: "ENTITY_VILLAGER_NO;0.6;1.0"
+  # Messages (clés de messages.yml) qui font entendre le son de refus à celui qui les reçoit
+  sound_refus_messages:
+    - no_permission
+    - no_permission_cancel
+    - not_enough_money
+    - inventory_full
+    - cannot_buy_own_item
+    - cannot_bid_own_item
+    - item_not_found
+    - item_not_found_or_expired
+    - expired_item_not_found_or_claimed
+    - not_your_expired_item
+    - auction_limit_reached
+    - global_auction_limit_reached
+    - bid_limit_reached
+    - invalid_price
+    - invalid_duration
+    - invalid_duration_format
+    - item_blacklisted
+    - enchantment_blacklisted
+    - must_hold_item
+    - no_item_in_hand
+    - bid_auction_ended
+    - already_highest_bidder
+    - bid_too_low
+    - bid_failed_retry
+    - bid_invalid_amount
+    - cancel_reason_empty
+    - economy_disabled_error
+    - generic_error_occurred
+    - dialog_expired
+    - dialog_auction_ended
+    - dialog_auction_changed
+    - dialog_error
+    - hdv_usage
+    - sell_usage
+    - bid_usage
+    - recherche_desactivee
+    - recherche_trop_courte
+    - recherche_trop_longue
+    - recherche_texte_invalide
+    - recherche_mot_interdit
+    - recherche_limite_atteinte
+    - recherche_attendre
+    - recherche_erreur
+    - recherche_pas_la_votre
+    - recherche_introuvable
 
 # Saisie par dialogue natif (clients 1.21.6 et plus) : montant d'une mise et raison d'une annulation staff.
 # Les clients plus anciens (ou actif: false) gardent la saisie dans le chat (« annuler » pour abandonner).

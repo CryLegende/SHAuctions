@@ -27,7 +27,6 @@ import net.md_5.bungee.api.chat.hover.content.Text;
 
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -533,6 +532,7 @@ public class AuctionManager {
                     ph.put("item_name", getItemNameForMessage(auction.getItemStack()));
                     ph.put("amount", economyProvider.formatCurrency(prevBid));
                     messageManager.sendMessage(prev.getPlayer(), "bid_outbid", ph);
+                    playSound(prev.getPlayer(), configManager.getString("misc.sound_on_outbid"));
                 }
             }
 
@@ -962,7 +962,7 @@ public class AuctionManager {
             ph.put("item_name", itemName);
             ph.put("price", economyProvider.formatCurrency(winningBid));
             messageManager.sendMessage(winner.getPlayer(), "bid_won", ph);
-            playSound(winner.getPlayer(), configManager.getString("misc.sound_on_purchase"));
+            playSound(winner.getPlayer(), configManager.getString("misc.sound_on_bid_won"));
         }
         if (!givenDirectly) {
             // Déposer dans les invendus du GAGNANT (owner = gagnant) pour récupération ultérieure.
@@ -971,6 +971,7 @@ public class AuctionManager {
             }
             if (winner.isOnline() && winner.getPlayer() != null) {
                 messageManager.sendMessage(winner.getPlayer(), "bid_won_sent_to_expired", Collections.singletonMap("item_name", itemName));
+                playSound(winner.getPlayer(), configManager.getString("misc.sound_on_bid_won"));
             }
         }
         writeLog("encheres", "encheres", "%winner% -> remporte %amount% x %item% de %seller% (%price% SHCoins)",
@@ -1081,14 +1082,9 @@ public class AuctionManager {
         // TODO: Enchantment blacklist
     }
 
-    public void playSound(Player player, String soundName) {
-        if (soundName == null || soundName.trim().isEmpty() || "NONE".equalsIgnoreCase(soundName)) return;
-        Sound sound = ConfigManager.sound(soundName);
-        if (sound != null) {
-            player.playSound(player.getLocation(), sound, 1.0f, 1.0f);
-        } else {
-            plugin.getLogger().warning("Invalid sound name in config: " + soundName);
-        }
+    /** Joue un son de la config (NOM ou NOM;volume;hauteur, vide ou none = aucun son). */
+    public void playSound(Player player, String soundSpec) {
+        configManager.play(player, soundSpec);
     }
 
     /**

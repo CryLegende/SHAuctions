@@ -233,7 +233,7 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
 
             case "CANCEL_PURCHASE_ACTION": // Action spécifique définie dans le YML
                 viewer.closeInventory();
-                guiManager.openAuctionHouseMenu(viewer, 1);
+                guiManager.openAuctionHouseMenu(viewer, 1, true);
                 break;
 
             case "DISPLAY_ITEM_TO_PURCHASE":

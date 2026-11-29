@@ -140,5 +140,4 @@ items:
     permission_node: "shauctions.menu.history"
 
 options:
-  open_sound: "BLOCK_CHEST_OPEN"
   paginated_auction_items: true

@@ -580,7 +580,7 @@ public final class SharedFlows {
             Map<String, String> ph = new HashMap<>();
             ph.put("item_name", itemName);
             ph.put("amount", economy().formatCurrency(outcome.previousBid()));
-            notify(outcome.previousBidder(), "bid_outbid", ph, null);
+            notify(outcome.previousBidder(), "bid_outbid", ph, "misc.sound_on_outbid");
         }
 
         Map<String, String> ph = new HashMap<>();
@@ -807,12 +807,12 @@ public final class SharedFlows {
                 }
                 ph.put("price", economy().formatCurrency(winningBid));
                 messages().sendMessage(winner, "bid_won", ph);
-                am.playSound(winner, config().getString("misc.sound_on_purchase"));
+                am.playSound(winner, config().getString("misc.sound_on_bid_won"));
             } else if (!plugin.getDatabaseManager().getExpiredItemDAO().addExpiredItem(id, winnerUuid, winnerName, item.clone(), now())) {
                 am.rescueItem(winnerUuid, item, id);
             }
         } else {
-            notify(winnerUuid, "bid_won_sent_to_expired", ph, null);
+            notify(winnerUuid, "bid_won_sent_to_expired", ph, "misc.sound_on_bid_won");
         }
         am.writeLog("encheres", "encheres", "%winner% -> remporte %amount% x %item% de %seller% (%price% SHCoins)",
             "%winner%", winnerName,

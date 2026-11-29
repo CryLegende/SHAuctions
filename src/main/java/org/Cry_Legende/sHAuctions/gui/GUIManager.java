@@ -28,16 +28,25 @@ public class GUIManager {
         this.plugin = plugin;
     }
 
+    // Les ouvertures par commande ne font aucun bruit ; navigation = true quand le joueur vient d'un autre menu.
     public void openAuctionHouseMenu(Player player, int page) {
+        openAuctionHouseMenu(player, page, false);
+    }
+
+    public void openAuctionHouseMenu(Player player, int page, boolean navigation) {
         AuctionHouseMenu menu = new AuctionHouseMenu(plugin, this, player);
         menu.setCurrentPage(page);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     public void openBidHouseMenu(Player player, int page) {
+        openBidHouseMenu(player, page, false);
+    }
+
+    public void openBidHouseMenu(Player player, int page, boolean navigation) {
         BidHouseMenu menu = new BidHouseMenu(plugin, this, player);
         menu.setCurrentPage(page);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     /**
@@ -53,68 +62,91 @@ public class GUIManager {
     }
 
     public void openConfirmPurchaseMenu(Player player, long auctionId) {
+        openConfirmPurchaseMenu(player, auctionId, false);
+    }
+
+    public void openConfirmPurchaseMenu(Player player, long auctionId, boolean navigation) {
         ConfirmPurchaseMenu menu = new ConfirmPurchaseMenu(plugin, this, player, auctionId);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     public void openExpiredItemsMenu(Player player, int page) {
+        openExpiredItemsMenu(player, page, false);
+    }
+
+    public void openExpiredItemsMenu(Player player, int page, boolean navigation) {
         ExpiredItemsMenu menu = new ExpiredItemsMenu(plugin, this, player);
         menu.setCurrentPage(page);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     public void openOwnSalesMenu(Player player, int page) {
+        openOwnSalesMenu(player, page, false);
+    }
+
+    public void openOwnSalesMenu(Player player, int page, boolean navigation) {
         OwnSalesMenu menu = new OwnSalesMenu(plugin, this, player);
         menu.setCurrentPage(page);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid) {
+        openSalesHistoryMenu(player, page, global, targetPlayerUuid, false);
+    }
+
+    public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid, boolean navigation) {
         SalesHistoryMenu menu = new SalesHistoryMenu(plugin, this, player, global, targetPlayerUuid);
         menu.setCurrentPage(page);
-        menu.open(); // Ouvre avec son par défaut
+        menu.open(navigation);
     }
 
     public void openWantedMenu(Player player, int page) {
+        openWantedMenu(player, page, false);
+    }
+
+    public void openWantedMenu(Player player, int page, boolean navigation) {
         org.Cry_Legende.sHAuctions.gui.types.WantedMenu menu = new org.Cry_Legende.sHAuctions.gui.types.WantedMenu(plugin, this, player, false);
         menu.setCurrentPage(page);
-        menu.open();
+        menu.open(navigation);
     }
 
     /** Vue « Vos recherches » : les recherches en cours du joueur, un clic pour annuler. */
     public void openOwnWantedMenu(Player player, int page) {
+        openOwnWantedMenu(player, page, false);
+    }
+
+    public void openOwnWantedMenu(Player player, int page, boolean navigation) {
         org.Cry_Legende.sHAuctions.gui.types.WantedMenu menu = new org.Cry_Legende.sHAuctions.gui.types.WantedMenu(plugin, this, player, true);
         menu.setCurrentPage(page);
-        menu.open();
+        menu.open(navigation);
     }
 
     public void openMenuByName(Player player, String menuName) {
         plugin.getLogger().fine("Attempting to open menu by name: " + menuName + " for player " + player.getName());
         int defaultPage = 1;
 
-        // Quand on ouvre un menu par son nom (via un clic sur un item d'un autre menu),
-        // on utilise la méthode open() par défaut qui jouera le son.
+        // Ouverture par son nom : clic sur un item d'un autre menu (sous-menu, retour), donc son de navigation.
         switch (menuName.toLowerCase()) {
             case "main_auction_house":
-                openAuctionHouseMenu(player, defaultPage);
+                openAuctionHouseMenu(player, defaultPage, true);
                 break;
             case "auction_bids":
-                openBidHouseMenu(player, defaultPage);
+                openBidHouseMenu(player, defaultPage, true);
                 break;
             case "expired_items":
-                openExpiredItemsMenu(player, defaultPage);
+                openExpiredItemsMenu(player, defaultPage, true);
                 break;
             case "own_sales":
-                openOwnSalesMenu(player, defaultPage);
+                openOwnSalesMenu(player, defaultPage, true);
                 break;
             case "sales_history":
-                openSalesHistoryMenu(player, defaultPage, false, player.getUniqueId());
+                openSalesHistoryMenu(player, defaultPage, false, player.getUniqueId(), true);
                 break;
             case "wanted_requests":
-                openWantedMenu(player, defaultPage);
+                openWantedMenu(player, defaultPage, true);
                 break;
             case "own_wanted_requests":
-                openOwnWantedMenu(player, defaultPage);
+                openOwnWantedMenu(player, defaultPage, true);
                 break;
             default:
                 player.sendMessage(plugin.getMessageManager().translateColors("&cLe menu '" + menuName + "' n'est pas géré par ouverture directe."));
@@ -199,17 +231,20 @@ public class GUIManager {
                 break;
             case "CLOSE_MENU":
                 player.closeInventory();
+                currentMenuContext.playNavigationSound();
                 break;
             case "PREVIOUS_PAGE":
                 if (currentMenuContext.getCurrentPage() > 1) {
                     currentMenuContext.setCurrentPage(currentMenuContext.getCurrentPage() - 1);
-                    currentMenuContext.refresh(); // Utiliser refresh pour ne pas jouer de son
+                    currentMenuContext.refresh(); // refresh : le menu est reconstruit sans bruit d'ouverture
+                    currentMenuContext.playNavigationSound();
                 }
                 break;
             case "NEXT_PAGE":
                 if (currentMenuContext.getCurrentPage() < currentMenuContext.getTotalPages()) {
                     currentMenuContext.setCurrentPage(currentMenuContext.getCurrentPage() + 1);
-                    currentMenuContext.refresh(); // Utiliser refresh pour ne pas jouer de son
+                    currentMenuContext.refresh(); // refresh : le menu est reconstruit sans bruit d'ouverture
+                    currentMenuContext.playNavigationSound();
                 }
                 break;
             case "SWITCH_HISTORY_SCOPE":
@@ -218,11 +253,11 @@ public class GUIManager {
 
                     if (historyMenu.isGlobalHistory()) {
                         // Passe à la vue personnelle
-                        this.openSalesHistoryMenu(player, 1, false, player.getUniqueId());
+                        this.openSalesHistoryMenu(player, 1, false, player.getUniqueId(), true);
                     } else {
                         // Passe à la vue globale, si permission
                         if (player.hasPermission("shauctions.history.global")) {
-                            this.openSalesHistoryMenu(player, 1, true, null);
+                            this.openSalesHistoryMenu(player, 1, true, null, true);
                         } else {
                             plugin.getMessageManager().sendMessage(player, "no_permission");
                         }

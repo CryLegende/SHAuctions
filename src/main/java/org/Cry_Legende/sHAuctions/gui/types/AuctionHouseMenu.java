@@ -199,7 +199,7 @@ public class AuctionHouseMenu extends AbstractMenu {
 
     private void handleAuctionItemClick(AuctionItem auctionItem, ClickType clickType) {
         if (clickType.isLeftClick()) {
-            guiManager.openConfirmPurchaseMenu(viewer, auctionItem.getId());
+            guiManager.openConfirmPurchaseMenu(viewer, auctionItem.getId(), true);
         } else if (clickType.isRightClick()) {
             if (viewer.hasPermission("shauctions.cancel.others") && !auctionItem.getSellerUuid().equals(viewer.getUniqueId())) {
                 // Annulation staff : raison saisie dans un dialogue (clients 1.21.6+) ou, sinon, dans le chat (aucun ID exposé).

@@ -50,6 +50,3 @@ items:
   '17': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '18': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '26': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-
-options:
-  open_sound: "UI_BUTTON_CLICK" # Un son discret

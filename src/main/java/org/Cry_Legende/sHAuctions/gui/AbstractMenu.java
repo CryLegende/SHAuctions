@@ -11,7 +11,6 @@ import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -54,18 +53,19 @@ public abstract class AbstractMenu implements InventoryHolder {
     public abstract void handleClick(int slot, ItemStack clickedItem, org.bukkit.event.inventory.ClickType clickType);
 
     /**
-     * Ouvre le menu pour la première fois, jouant le son d'ouverture.
+     * Ouvre le menu sans bruit (commande, ou reconstruction après une action).
      */
     public void open() {
-        open(true);
+        open(false);
     }
 
     /**
      * Ouvre ou rafraîchit le menu.
      *
-     * @param playOpenSound Si true et que c'est une nouvelle ouverture (pas un refresh d'un inventaire déjà de ce type), joue le son.
+     * @param navigation Si true, le joueur vient d'un autre menu (sous-menu, retour) : joue le son de navigation de la config
+     *                   (misc.sound_navigation). Une ouverture par commande ne fait aucun bruit.
      */
-    public void open(boolean playOpenSound) {
+    public void open(boolean navigation) {
         if (menuDefinition == null) {
             viewer.sendMessage(plugin.getMessageManager().translateColors("&cErreur: La configuration du menu '" + menuName + "' est introuvable."));
             if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
@@ -91,17 +91,14 @@ public abstract class AbstractMenu implements InventoryHolder {
         viewer.openInventory(this.inventory);
         guiManager.getOpenMenus().put(viewer.getUniqueId(), this);
 
-        if (playOpenSound) {
-            String openSoundName = menuDefinition.getOptionString("open_sound", "");
-            if (!openSoundName.isEmpty() && !openSoundName.equalsIgnoreCase("NONE")) {
-                Sound openSound = ConfigManager.sound(openSoundName);
-                if (openSound != null) {
-                    viewer.playSound(viewer.getLocation(), openSound, 1.0f, 1.0f);
-                } else {
-                    plugin.getLogger().warning("Invalid open_sound '" + openSoundName + "' for menu '" + menuName + "'.");
-                }
-            }
+        if (navigation) {
+            playNavigationSound();
         }
+    }
+
+    /** Son de navigation de la config : changement de page, sous-menu, retour. */
+    public void playNavigationSound() {
+        plugin.getConfigManager().play(viewer, plugin.getConfigManager().getString("misc.sound_navigation"));
     }
 
     /**
