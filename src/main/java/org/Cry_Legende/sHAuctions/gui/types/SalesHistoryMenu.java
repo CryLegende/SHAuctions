@@ -22,7 +22,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -113,7 +112,8 @@ public class SalesHistoryMenu extends AbstractMenu {
                     ItemStack displayItem;
 
                     if (originalItem == null) {
-                        displayItem = ItemUtil.createItemStack(Material.BARRIER, "&cErreur Item", List.of("&7Impossible de charger cet item."));
+                        displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_name", ""),
+                            List.of(plugin.getMessageManager().getRaw("gui_item_error_lore", "")));
                     } else {
                         displayItem = originalItem.clone();
                     }
@@ -221,17 +221,11 @@ public class SalesHistoryMenu extends AbstractMenu {
         if (meta == null) return;
 
         if (this.isGlobalHistoryView) {
-            meta.setDisplayName(MessageManager.translateColors("&bVoir mon Historique Personnel"));
-            meta.setLore(Arrays.asList(
-                MessageManager.translateColors("&7Cliquez pour afficher uniquement"),
-                MessageManager.translateColors("&7les items que vous avez vendus.")
-            ));
+            meta.setDisplayName(MessageManager.translateColors(plugin.getMessageManager().getRaw("history_switch_personal_name", "")));
+            meta.setLore(colored(plugin.getMessageManager().getRawList("history_switch_personal_lore")));
         } else {
-            meta.setDisplayName(MessageManager.translateColors("&eVoir l'Historique Global"));
-            meta.setLore(Arrays.asList(
-                MessageManager.translateColors("&7Cliquez pour afficher toutes"),
-                MessageManager.translateColors("&7les transactions du serveur.")
-            ));
+            meta.setDisplayName(MessageManager.translateColors(plugin.getMessageManager().getRaw("history_switch_global_name", "")));
+            meta.setLore(colored(plugin.getMessageManager().getRawList("history_switch_global_lore")));
         }
 
         switchButton.setItemMeta(meta);
@@ -277,5 +271,13 @@ public class SalesHistoryMenu extends AbstractMenu {
             return;
         }
         // Les items de l'historique ne sont pas interactifs par défaut.
+    }
+
+    private static List<String> colored(List<String> lines) {
+        List<String> out = new ArrayList<>(lines.size());
+        for (String line : lines) {
+            out.add(MessageManager.translateColors(line));
+        }
+        return out;
     }
 }

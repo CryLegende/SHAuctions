@@ -89,6 +89,32 @@ gui_title_confirm_purchase: '&1&lConfirmer l''achat'
 gui_title_expired_items: '&1&lMes Items Expirés'
 gui_title_own_sales: '&1&lMes Ventes en Cours'
 gui_title_sales_history: '&1&lHistorique des Ventes'
+# Bouton de page grisé quand il n'y a pas de page avant ou après
+gui_first_page: '&7Vous êtes à la première page.'
+gui_last_page: '&7Vous êtes à la dernière page.'
+# Description d'un bouton grisé faute de permission (sans replacement_lore dans le menu)
+gui_permission_required: '&cPermission Requise'
+# Objet affiché à la place d'un objet en vente illisible : pages Ventes et Enchères, confirmation d'achat, autres pages
+gui_item_error_listing_name: '&cErreur de chargement'
+gui_item_error_listing_lore: '&7Cet item n''a pas pu être chargé.'
+gui_item_error_confirm_name: '&cErreur Item'
+gui_item_error_confirm_lore: '&7Impossible de charger l''item.'
+gui_item_error_name: '&cErreur Item'
+gui_item_error_lore: '&7Impossible de charger cet item.'
+# Erreurs d'ouverture d'un menu (%menu% = nom du menu)
+gui_menu_missing: '&cErreur: La configuration du menu ''%menu%'' est introuvable.'
+gui_menu_not_direct: '&cLe menu ''%menu%'' n''est pas géré par ouverture directe.'
+gui_error_auction_house: '&cErreur interne du menu HDV. Veuillez réessayer.'
+gui_error_bid_house: '&cErreur interne du menu des enchères. Veuillez réessayer.'
+# Bouton de l'historique (staff) : passer à l'historique personnel ou global
+history_switch_personal_name: '&bVoir mon Historique Personnel'
+history_switch_personal_lore:
+  - '&7Cliquez pour afficher uniquement'
+  - '&7les items que vous avez vendus.'
+history_switch_global_name: '&eVoir l''Historique Global'
+history_switch_global_lore:
+  - '&7Cliquez pour afficher toutes'
+  - '&7les transactions du serveur.'
 
 # Messages pour les items expirés
 expired_notification_on_join: '&7&l« &e&lSH &8&l» &7Vous avez &e%count% &7item(s)
@@ -164,6 +190,12 @@ cancel_reason_prompt: '&7&l« &e&lSH &8&l» &7Saisissez la raison de l''annulati
 cancel_reason_empty: '&7&l« &c&lSH &8&l» &7La raison ne peut pas être vide. Réessayez
   ou tapez &cannuler&7.'
 chat_input_cancelled: '&7&l« &e&lSH &8&l» &7Saisie annulée.'
+# Mots qui abandonnent une saisie dans le chat (sans tenir compte des majuscules)
+chat_cancel_words:
+  - annuler
+  - cancel
+  - annulé
+  - annule
 
 # Saisie par dialogue (clients 1.21.6+) : messages envoyés dans le chat
 dialog_expired: '&7&l« &e&lSH &8&l» &7Cette saisie a &eexpiré&7. Recommencez depuis le menu.'

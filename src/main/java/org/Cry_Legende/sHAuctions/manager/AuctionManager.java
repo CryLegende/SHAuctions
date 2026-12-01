@@ -1076,9 +1076,8 @@ public class AuctionManager {
     }
 
     private boolean isItemBlacklisted(ItemStack item) {
-        List<String> blacklist = configManager.getStringList("item_blacklist");
         if (item == null) return false;
-        return blacklist.contains(item.getType().name());
+        return configManager.isBlacklisted(item.getType());
         // TODO: Enchantment blacklist
     }
 

@@ -1,9 +1,11 @@
 package org.Cry_Legende.sHAuctions.config;
 
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import org.Cry_Legende.sHAuctions.FichierConfig;
+import org.Cry_Legende.sHAuctions.NomsJeu;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.Sound;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -17,8 +19,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Set;
 import java.util.logging.Level;
 
 public class ConfigManager {
@@ -27,6 +30,13 @@ public class ConfigManager {
     // Remplacé d'un bloc par le reload : les menus et les tâches gardent la référence du ConfigManager, pas de la config
     private volatile FileConfiguration config;
     private final File configFile;
+
+    /** Listes faites d'entrées du serveur : les exemples du jar n'y sont jamais ajoutés. */
+    private static final String[] CONTENUS = {"encheres-serveur.lots", "ventes-serveur.lots", "item_blacklist",
+        "recherches.mots-interdits"};
+
+    // Objets interdits à la vente, relus avec la config
+    private volatile Set<Material> blacklist = Set.of();
 
     public ConfigManager(SHAuctions plugin) {
         this.plugin = plugin;
@@ -40,42 +50,53 @@ public class ConfigManager {
      */
     public void load() {
         try {
-            YamlConfiguration loaded = read();
-            loaded.options().copyDefaults(true);
-            try {
-                loaded.save(configFile);
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not save config.yml after adding defaults", e);
-            }
-            config = loaded;
+            use(read());
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("config.yml illisible (" + e.getMessage() + ") : valeurs du jar utilisées, fichier non modifié.");
             YamlConfiguration fallback = new YamlConfiguration();
             attachDefaults(fallback);
-            config = fallback;
+            use(fallback);
         }
     }
 
-    /** Lit config.yml dans un objet à part, avec les valeurs du jar pour toute clé absente. Ne modifie rien. */
+    /**
+     * Lit config.yml dans un objet à part, avec les valeurs du jar pour toute clé absente. Les options nouvelles du jar
+     * sont ajoutées au fichier (texte et commentaires, rien d'autre ne change) ; un fichier illisible n'est pas touché.
+     */
     public YamlConfiguration read() throws ConfigLoadException {
         if (!configFile.exists()) {
-            plugin.saveResource("config.yml", false);
             plugin.getLogger().info("config.yml not found, created a default one.");
         }
-        YamlConfiguration loaded = new YamlConfiguration();
         try {
-            loaded.load(configFile);
-        } catch (IOException | InvalidConfigurationException e) {
+            return FichierConfig.charger(plugin, "config.yml", CONTENUS);
+        } catch (InvalidConfigurationException e) {
+            throw new ConfigLoadException("config.yml", e.getCause() instanceof InvalidConfigurationException c ? c : e);
+        } catch (IOException e) {
             throw new ConfigLoadException("config.yml", e);
         }
-        attachDefaults(loaded);
-        return loaded;
     }
 
     /** Remplace la configuration en mémoire par celle que {@link #read()} a validée. */
     public void apply(YamlConfiguration loaded) {
-        this.config = loaded;
+        use(loaded);
         plugin.getLogger().info("config.yml reloaded.");
+    }
+
+    private void use(FileConfiguration loaded) {
+        Set<Material> lus = EnumSet.noneOf(Material.class);
+        for (String name : loaded.getStringList("item_blacklist")) {
+            Material material = NomsJeu.materiau(name, plugin.getLogger(), "config.yml, item_blacklist");
+            if (material != null) {
+                lus.add(material);
+            }
+        }
+        this.blacklist = Collections.unmodifiableSet(lus);
+        this.config = loaded;
+    }
+
+    /** Vrai si ce matériau est dans item_blacklist. */
+    public boolean isBlacklisted(Material material) {
+        return blacklist.contains(material);
     }
 
     private void attachDefaults(YamlConfiguration target) {
@@ -142,12 +163,8 @@ public class ConfigManager {
         if (materialName == null || materialName.isEmpty()) {
             return def;
         }
-        try {
-            return Material.valueOf(materialName.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            plugin.getLogger().warning("Invalid material specified in config at path '" + path + "': " + materialName + ". Using default: " + def.name());
-            return def;
-        }
+        Material material = NomsJeu.materiau(materialName, plugin.getLogger(), "config.yml, " + path);
+        return material == null ? def : material;
     }
 
     public FileConfiguration getRawConfig() {
@@ -180,21 +197,10 @@ public class ConfigManager {
 
     /**
      * Son lu en config : ancien nom (ENTITY_PLAYER_LEVELUP) ou clé (minecraft:entity.player.levelup).
-     * Sound.valueOf est marqué pour suppression en 26.x.
      *
      * @return le son, ou null s'il est inconnu
      */
     public static Sound sound(String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        String s = raw.trim();
-        if (s.indexOf(':') >= 0 || s.indexOf('.') >= 0) {
-            NamespacedKey key = NamespacedKey.fromString(s.toLowerCase(Locale.ROOT));
-            return key == null ? null : Registry.SOUND_EVENT.get(key);
-        }
-        try {
-            return (Sound) Sound.class.getField(s.toUpperCase(Locale.ROOT)).get(null);
-        } catch (ReflectiveOperationException | ClassCastException e) {
-            return null;
-        }
+        return NomsJeu.chercher(RegistryAccess.registryAccess().getRegistry(RegistryKey.SOUND_EVENT), raw, null, null, "son");
     }
 }

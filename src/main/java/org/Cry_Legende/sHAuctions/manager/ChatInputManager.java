@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHAuctions.manager;
 
+import org.Cry_Legende.sHAuctions.config.ConfigManager;
+
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -48,10 +50,21 @@ public class ChatInputManager {
         }
     }
 
-    // Délai au-delà duquel une saisie en attente est considérée périmée (60 secondes).
-    private static final long TIMEOUT_MILLIS = 60_000L;
-    // Délai pour la proposition d'annonce après une mise en enchère (120 secondes).
-    private static final long ANNOUNCE_TIMEOUT_MILLIS = 120_000L;
+    private final ConfigManager config;
+
+    public ChatInputManager(ConfigManager config) {
+        this.config = config;
+    }
+
+    /** Délai au-delà duquel une saisie en attente est considérée périmée (misc.chat_input_timeout_seconds). */
+    private long timeoutMillis() {
+        return config.getLong("misc.chat_input_timeout_seconds", 60L) * 1000L;
+    }
+
+    /** Délai pour la proposition d'annonce après une mise en enchère (bids.announce_timeout_seconds). */
+    private long announceTimeoutMillis() {
+        return config.getLong("bids.announce_timeout_seconds", 120L) * 1000L;
+    }
 
     private final ConcurrentHashMap<UUID, PendingInput> pending = new ConcurrentHashMap<>();
     // Enchères en attente d'une décision d'annonce (clic Annoncer/Ignorer). Valeur = id de l'enchère + horodatage.
@@ -70,7 +83,7 @@ public class ChatInputManager {
     public long consumeAnnounce(UUID playerUuid) {
         long[] entry = pendingAnnounce.remove(playerUuid);
         if (entry == null) return -1;
-        if (System.currentTimeMillis() - entry[1] > ANNOUNCE_TIMEOUT_MILLIS) return -1;
+        if (System.currentTimeMillis() - entry[1] > announceTimeoutMillis()) return -1;
         return entry[0];
     }
 
@@ -105,7 +118,7 @@ public class ChatInputManager {
     public PendingInput peek(UUID playerUuid) {
         PendingInput input = pending.get(playerUuid);
         if (input == null) return null;
-        if (System.currentTimeMillis() - input.getCreatedAtMillis() > TIMEOUT_MILLIS) {
+        if (System.currentTimeMillis() - input.getCreatedAtMillis() > timeoutMillis()) {
             pending.remove(playerUuid, input);
             return null;
         }
@@ -118,7 +131,7 @@ public class ChatInputManager {
     public PendingInput consume(UUID playerUuid) {
         PendingInput input = pending.remove(playerUuid);
         if (input == null) return null;
-        if (System.currentTimeMillis() - input.getCreatedAtMillis() > TIMEOUT_MILLIS) {
+        if (System.currentTimeMillis() - input.getCreatedAtMillis() > timeoutMillis()) {
             return null;
         }
         return input;
@@ -146,7 +159,7 @@ public class ChatInputManager {
     public void refresh(UUID playerUuid, InputType type, long auctionId) {
         pending.computeIfPresent(playerUuid, (uuid, input) -> {
             if (!matches(input, type, auctionId)) return input;
-            if (System.currentTimeMillis() - input.getCreatedAtMillis() > TIMEOUT_MILLIS) return null;
+            if (System.currentTimeMillis() - input.getCreatedAtMillis() > timeoutMillis()) return null;
             return new PendingInput(type, auctionId);
         });
     }

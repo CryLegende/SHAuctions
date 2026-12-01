@@ -70,7 +70,7 @@ public class BidHouseMenu extends AbstractMenu {
             plugin.getLogger().warning("Menu definition or inventory is null for BidHouseMenu during initializeItems. Viewer: " + viewer.getName());
             if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
                 viewer.closeInventory();
-                viewer.sendMessage(plugin.getMessageManager().translateColors("&cErreur interne du menu des enchères. Veuillez réessayer."));
+                viewer.sendMessage(plugin.getMessageManager().getMessage("gui_error_bid_house", false));
             }
             return;
         }
@@ -95,7 +95,8 @@ public class BidHouseMenu extends AbstractMenu {
                     ItemStack originalItemFromAuction = auctionItem.getItemStack();
                     ItemStack displayItem;
                     if (originalItemFromAuction == null) {
-                        displayItem = ItemUtil.createItemStack(Material.BARRIER, "&cErreur de chargement", List.of("&7Cet item n'a pas pu être chargé."));
+                        displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_listing_name", ""),
+                            List.of(plugin.getMessageManager().getRaw("gui_item_error_listing_lore", "")));
                     } else {
                         displayItem = originalItemFromAuction.clone();
                     }

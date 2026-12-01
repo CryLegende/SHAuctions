@@ -67,7 +67,7 @@ public abstract class AbstractMenu implements InventoryHolder {
      */
     public void open(boolean navigation) {
         if (menuDefinition == null) {
-            viewer.sendMessage(plugin.getMessageManager().translateColors("&cErreur: La configuration du menu '" + menuName + "' est introuvable."));
+            viewer.sendMessage(plugin.getMessageManager().getMessage("gui_menu_missing", false, Map.of("menu", String.valueOf(menuName))));
             if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
                 viewer.closeInventory();
             }
@@ -127,14 +127,14 @@ public abstract class AbstractMenu implements InventoryHolder {
             if (itemDef.isRequiresPermission() && (itemDef.getPermissionNode() == null || itemDef.getPermissionNode().isEmpty() || !viewer.hasPermission(itemDef.getPermissionNode()))) {
                 String replacementType = itemDef.getExtraData() != null ? (String) itemDef.getExtraData().get("replacement_if_no_perm_type") : null;
                 if ("SHOW_DISABLED".equalsIgnoreCase(replacementType)) {
-                    Material replacementMat = Material.matchMaterial(itemDef.getExtraData().getOrDefault("replacement_material", "BARRIER").toString().toUpperCase());
+                    Material replacementMat = Material.matchMaterial(itemDef.getExtraData().getOrDefault("replacement_material", "BARRIER").toString());
                     if (replacementMat == null) replacementMat = Material.BARRIER;
                     String replacementName = itemDef.getExtraData().containsKey("replacement_name") ?
                         MessageManager.translateColors(itemDef.getExtraData().get("replacement_name").toString()) :
                         PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders);
                     List<String> replacementLore = itemDef.getExtraData().containsKey("replacement_lore") ?
                         PlaceholderUtil.applyPlaceholdersInList((List<String>) itemDef.getExtraData().get("replacement_lore"), placeholders) :
-                        List.of(MessageManager.translateColors("&cPermission Requise"));
+                        List.of(plugin.getMessageManager().getMessage("gui_permission_required", false));
                     ItemStack disabledItem = ItemUtil.createItemStack(replacementMat, replacementName, replacementLore);
                     inventory.setItem(slot, disabledItem);
                 }
@@ -147,17 +147,17 @@ public abstract class AbstractMenu implements InventoryHolder {
             if ("PREVIOUS_PAGE".equals(itemDef.getActionType()) && currentPage <= 1) {
                 if ("HIDE_IF_UNAVAILABLE".equalsIgnoreCase(onUnavailableAction)) hideItem = true;
                 else if ("DISABLE_IF_UNAVAILABLE".equalsIgnoreCase(onUnavailableAction)) {
-                    Material disabledMat = Material.matchMaterial(extraData.getOrDefault("disabled_material", "GRAY_DYE").toString().toUpperCase());
+                    Material disabledMat = Material.matchMaterial(extraData.getOrDefault("disabled_material", "GRAY_DYE").toString());
                     if (disabledMat == null) disabledMat = Material.GRAY_DYE;
-                    itemStack = ItemUtil.createItemStack(disabledMat, PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders), List.of(MessageManager.translateColors("&7Vous êtes à la première page.")));
+                    itemStack = ItemUtil.createItemStack(disabledMat, PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders), List.of(plugin.getMessageManager().getMessage("gui_first_page", false)));
                 }
             }
             if ("NEXT_PAGE".equals(itemDef.getActionType()) && currentPage >= totalPages) {
                 if ("HIDE_IF_UNAVAILABLE".equalsIgnoreCase(onUnavailableAction)) hideItem = true;
                 else if ("DISABLE_IF_UNAVAILABLE".equalsIgnoreCase(onUnavailableAction)) {
-                    Material disabledMat = Material.matchMaterial(extraData.getOrDefault("disabled_material", "GRAY_DYE").toString().toUpperCase());
+                    Material disabledMat = Material.matchMaterial(extraData.getOrDefault("disabled_material", "GRAY_DYE").toString());
                     if (disabledMat == null) disabledMat = Material.GRAY_DYE;
-                    itemStack = ItemUtil.createItemStack(disabledMat, PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders), List.of(MessageManager.translateColors("&7Vous êtes à la dernière page.")));
+                    itemStack = ItemUtil.createItemStack(disabledMat, PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders), List.of(plugin.getMessageManager().getMessage("gui_last_page", false)));
                 }
             }
             if (hideItem) {

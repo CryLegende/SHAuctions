@@ -67,7 +67,7 @@ public class AuctionHouseMenu extends AbstractMenu {
             plugin.getLogger().warning("Menu definition or inventory is null for AuctionHouseMenu during initializeItems. Viewer: " + viewer.getName());
             if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
                 viewer.closeInventory();
-                viewer.sendMessage(plugin.getMessageManager().translateColors("&cErreur interne du menu HDV. Veuillez réessayer."));
+                viewer.sendMessage(plugin.getMessageManager().getMessage("gui_error_auction_house", false));
             }
             return;
         }
@@ -93,7 +93,8 @@ public class AuctionHouseMenu extends AbstractMenu {
                     ItemStack displayItem;
 
                     if (originalItemFromAuction == null) {
-                        displayItem = ItemUtil.createItemStack(Material.BARRIER, "&cErreur de chargement", List.of("&7Cet item n'a pas pu être chargé."));
+                        displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_listing_name", ""),
+                            List.of(plugin.getMessageManager().getRaw("gui_item_error_listing_lore", "")));
                     } else {
                         displayItem = originalItemFromAuction.clone();
                     }

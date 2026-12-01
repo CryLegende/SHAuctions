@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAuctions.config;
 
+import org.Cry_Legende.sHAuctions.FichierConfig;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -46,14 +47,7 @@ public class MessageManager {
      */
     public void loadMessages() {
         try {
-            YamlConfiguration loaded = read();
-            loaded.options().copyDefaults(true);
-            try {
-                loaded.save(messagesFile);
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Could not save messages.yml after adding defaults", e);
-            }
-            apply(loaded);
+            apply(read());
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("messages.yml illisible (" + e.getMessage() + ") : messages du jar utilisés, fichier non modifié.");
             YamlConfiguration fallback = new YamlConfiguration();
@@ -62,20 +56,21 @@ public class MessageManager {
         }
     }
 
-    /** Lit messages.yml dans un objet à part, avec les valeurs du jar pour toute clé absente. Ne modifie rien. */
+    /**
+     * Lit messages.yml dans un objet à part, avec les textes du jar pour toute clé absente. Les textes nouveaux du jar
+     * sont ajoutés au fichier (rien d'autre ne change) ; un fichier illisible n'est pas touché.
+     */
     public YamlConfiguration read() throws ConfigLoadException {
         if (!messagesFile.exists()) {
-            plugin.saveResource("messages.yml", false);
             plugin.getLogger().info("messages.yml not found, created a default one.");
         }
-        YamlConfiguration loaded = new YamlConfiguration();
         try {
-            loaded.load(messagesFile);
-        } catch (IOException | InvalidConfigurationException e) {
+            return FichierConfig.charger(plugin, "messages.yml");
+        } catch (InvalidConfigurationException e) {
+            throw new ConfigLoadException("messages.yml", e.getCause() instanceof InvalidConfigurationException c ? c : e);
+        } catch (IOException e) {
             throw new ConfigLoadException("messages.yml", e);
         }
-        attachDefaults(loaded);
-        return loaded;
     }
 
     /** Remplace les messages en mémoire par ceux que {@link #read()} a validés. */

@@ -73,7 +73,6 @@ public final class DialogManager {
     private static final LegacyComponentSerializer SECTION = LegacyComponentSerializer.builder()
             .character('§').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     // Mêmes mots-clés que ChatInputListener : taper l'un d'eux dans le champ annule aussi la saisie.
-    private static final String[] CANCEL_KEYWORDS = {"annuler", "cancel", "annulé", "annule"};
 
     private enum Kind {
         BID("bid", INPUT_AMOUNT, AMOUNT_MAX_LENGTH, "dialogues.enchere."),
@@ -440,8 +439,8 @@ public final class DialogManager {
         return true;
     }
 
-    private static boolean isCancelKeyword(String message) {
-        for (String keyword : CANCEL_KEYWORDS) {
+    private boolean isCancelKeyword(String message) {
+        for (String keyword : plugin.getMessageManager().getRawList("chat_cancel_words")) {
             if (keyword.equalsIgnoreCase(message)) {
                 return true;
             }

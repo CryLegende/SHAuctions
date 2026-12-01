@@ -110,7 +110,8 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
                 if (originalItemFromAuction == null) {
                     // Ce cas ne devrait pas arriver si auctionItem est valide, car getItemStack désérialiserait.
                     // Mais par sécurité :
-                    displayItem = ItemUtil.createItemStack(Material.BARRIER, "&cErreur Item", List.of("&7Impossible de charger l'item."));
+                    displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_confirm_name", ""),
+                        List.of(plugin.getMessageManager().getRaw("gui_item_error_confirm_lore", "")));
                 } else {
                     displayItem = originalItemFromAuction.clone(); // Toujours travailler sur un clone
                 }

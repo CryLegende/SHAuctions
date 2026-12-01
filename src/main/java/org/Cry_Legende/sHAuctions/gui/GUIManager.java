@@ -149,7 +149,7 @@ public class GUIManager {
                 openOwnWantedMenu(player, defaultPage, true);
                 break;
             default:
-                player.sendMessage(plugin.getMessageManager().translateColors("&cLe menu '" + menuName + "' n'est pas géré par ouverture directe."));
+                player.sendMessage(plugin.getMessageManager().getMessage("gui_menu_not_direct", false, Map.of("menu", String.valueOf(menuName))));
                 plugin.getLogger().warning("No direct open method in GUIManager for menu name: " + menuName);
                 break;
         }

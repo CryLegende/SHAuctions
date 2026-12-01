@@ -29,7 +29,6 @@ public class ChatInputListener implements Listener {
     private final MessageManager messageManager;
 
     // Mots-clés permettant d'annuler la saisie en cours.
-    private static final String[] CANCEL_KEYWORDS = {"annuler", "cancel", "annulé", "annule"};
 
     public ChatInputListener(SHAuctions plugin) {
         this.plugin = plugin;
@@ -144,7 +143,7 @@ public class ChatInputListener implements Listener {
     }
 
     private boolean isCancelKeyword(String message) {
-        for (String kw : CANCEL_KEYWORDS) {
+        for (String kw : plugin.getMessageManager().getRawList("chat_cancel_words")) {
             if (kw.equalsIgnoreCase(message)) return true;
         }
         return false;

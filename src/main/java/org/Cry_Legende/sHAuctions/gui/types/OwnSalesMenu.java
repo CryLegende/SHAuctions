@@ -97,7 +97,8 @@ public class OwnSalesMenu extends AbstractMenu {
                     ItemStack displayItem;
 
                     if (originalItem == null) {
-                        displayItem = ItemUtil.createItemStack(Material.BARRIER, "&cErreur Item", List.of("&7Impossible de charger cet item."));
+                        displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_name", ""),
+                            List.of(plugin.getMessageManager().getRaw("gui_item_error_lore", "")));
                     } else {
                         displayItem = originalItem.clone();
                     }

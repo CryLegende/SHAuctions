@@ -165,6 +165,8 @@ bids:
   anti_snipe_seconds: 30
   # De combien de secondes l'enchère est prolongée quand l'anti-snipe se déclenche.
   anti_snipe_extension_seconds: 30
+  # Délai pour cliquer [Annoncer] ou [Ignorer] après une mise aux enchères, en secondes
+  announce_timeout_seconds: 120
   # Texte affiché dans le lore quand aucune mise n'a encore été placée
   no_bid_placeholder: Aucune offre
   # Texte affiché quand il n'y a pas encore de meilleur enchérisseur
@@ -341,6 +343,8 @@ expired_items:
   cleanup_after_seconds: 2592000 # 30 jours
   # Notifier le joueur à la connexion s'il a des items expirés à récupérer.
   notify_on_join: true
+  # Délai après la connexion, en ticks.
+  notification_delay_ticks_on_join: 60
 
 offline_sales:
   # Récapitulatif à la connexion des ventes faites pendant l'absence du vendeur.
@@ -392,6 +396,10 @@ misc:
   allow_admin_cancel: true
   # Logguer les transactions (achats) dans la console
   log_transactions: true
+  # Détail de chaque passage de la tâche des échéances dans la console
+  log_debug: false
+  # Délai pour taper une mise ou la raison d'une annulation dans le chat, en secondes
+  chat_input_timeout_seconds: 60
   # Sons, au format NOM_DU_SON;volume;hauteur (NOM_DU_SON seul = volume et hauteur à 1). Vide ou none : aucun son.
   # Voir: https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/Sound.html
   # Achat réussi (l'acheteur)

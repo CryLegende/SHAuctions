@@ -121,7 +121,7 @@ public class SHAuctions extends JavaPlugin {
 
         permissionManager = new PermissionManager(this);
         guiManager = new GUIManager(this);
-        chatInputManager = new ChatInputManager();
+        chatInputManager = new ChatInputManager(configManager);
         auctionManager = new AuctionManager(this);
         wantedManager = new org.Cry_Legende.sHAuctions.wanted.WantedManager(this);
         serverAuctions = new ServerAuctionManager(this);

@@ -60,7 +60,7 @@ public final class SharedDatabase {
     /** Crée les tables qui manquent. Une table déjà là ne demande aucun droit CREATE. */
     public void createTables() throws SQLException {
         try (Connection c = getConnection(); Statement st = c.createStatement()) {
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + AUCTIONS + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + AUCTIONS + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
                 + "seller_uuid CHAR(36) NOT NULL,"
                 + "seller_name VARCHAR(32) NOT NULL,"
@@ -82,7 +82,7 @@ public final class SharedDatabase {
                 + "KEY idx_claim (claim_token)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             // Une annonce n'est vendue qu'une fois : la clé unique sur original_auction_id le garantit aussi en base.
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + SOLD + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + SOLD + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
                 + "original_auction_id BIGINT NULL,"
                 + "seller_uuid CHAR(36) NOT NULL,"
@@ -101,7 +101,7 @@ public final class SharedDatabase {
                 + "KEY idx_buyer (buyer_uuid),"
                 + "KEY idx_notified (seller_uuid, seller_notified)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + EXPIRED + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + EXPIRED + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
                 + "original_auction_id BIGINT NOT NULL,"
                 + "owner_uuid CHAR(36) NOT NULL,"
@@ -114,7 +114,7 @@ public final class SharedDatabase {
                 + "UNIQUE KEY uq_original (original_auction_id),"
                 + "KEY idx_owner (owner_uuid, claimed)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + WANTED + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + WANTED + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
                 + "owner_uuid CHAR(36) NOT NULL,"
                 + "owner_name VARCHAR(32) NOT NULL,"
@@ -127,7 +127,7 @@ public final class SharedDatabase {
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             // Journal des mises acceptées : chaque mise payée y laisse une ligne écrite dans la même transaction que
             // l'enchère, ce qui permet de savoir à coup sûr si une mise a été prise quand la base n'a pas répondu.
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + BIDS + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + BIDS + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
                 + "auction_id BIGINT NOT NULL,"
                 + "bidder_uuid CHAR(36) NOT NULL,"
@@ -142,12 +142,73 @@ public final class SharedDatabase {
                 + "UNIQUE KEY uq_token (token),"
                 + "KEY idx_auction (auction_id)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
-            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + STATE + " ("
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + STATE + " ("
                 + "k VARCHAR(64) NOT NULL,"
                 + "v VARCHAR(255) NULL,"
                 + "PRIMARY KEY (k)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
         }
+    }
+
+    private static final String DEBUT = "CREATE TABLE IF NOT EXISTS ";
+
+    /** Crée la table si elle manque, puis lui ajoute les colonnes de sa définition qui lui manquent. */
+    private void creer(Connection c, Statement st, String sql) throws SQLException {
+        st.executeUpdate(sql);
+        int ouvre = sql.indexOf('(');
+        int ferme = sql.lastIndexOf(") ENGINE");
+        if (ouvre < 0 || ferme < ouvre) {
+            return;
+        }
+        String table = sql.substring(DEBUT.length(), ouvre).trim();
+        java.util.Set<String> presentes = new java.util.HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?")) {
+            ps.setString(1, table);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    presentes.add(rs.getString(1).toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        if (presentes.isEmpty()) {
+            return;
+        }
+        // Une colonne ajoutée à la définition d'une table arrive toute seule dans une base d'une version plus ancienne
+        for (String partie : parties(sql.substring(ouvre + 1, ferme))) {
+            String colonne = partie.split("\\s+", 2)[0];
+            String mot = colonne.toUpperCase(java.util.Locale.ROOT);
+            if (mot.equals("PRIMARY") || mot.equals("KEY") || mot.equals("UNIQUE") || mot.equals("INDEX")
+                || mot.equals("CONSTRAINT") || mot.equals("FOREIGN") || presentes.contains(colonne.toLowerCase(java.util.Locale.ROOT))) {
+                continue;
+            }
+            try {
+                st.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + partie);
+                logger.info("Colonne " + colonne + " ajoutée à " + table + ".");
+            } catch (SQLException e) {
+                logger.severe("Colonne " + colonne + " pas ajoutée à " + table + " (" + e.getMessage() + ").");
+            }
+        }
+    }
+
+    /** Les éléments d'une définition de table, coupés aux virgules hors parenthèses. */
+    private static java.util.List<String> parties(String corps) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        int profondeur = 0;
+        int debut = 0;
+        for (int i = 0; i < corps.length(); i++) {
+            char ch = corps.charAt(i);
+            if (ch == '(') {
+                profondeur++;
+            } else if (ch == ')') {
+                profondeur--;
+            } else if (ch == ',' && profondeur == 0) {
+                out.add(corps.substring(debut, i).trim());
+                debut = i + 1;
+            }
+        }
+        out.add(corps.substring(debut).trim());
+        return out;
     }
 
     /**

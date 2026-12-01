@@ -163,7 +163,7 @@ public class MenuConfigManager {
                     if (itemConfig == null) continue;
 
                     String materialName = itemConfig.getString("material", "STONE");
-                    Material material = Material.matchMaterial(materialName.toUpperCase());
+                    Material material = Material.matchMaterial(materialName);
                     if (material == null) {
                         plugin.getLogger().warning("Invalid material '" + materialName + "' for item in slot " + slot + " of menu '" + menuName + "'. Defaulting to STONE.");
                         material = Material.STONE;
@@ -203,7 +203,7 @@ public class MenuConfigManager {
         ConfigurationSection auctionItemFormatSection = config.getConfigurationSection("auction_item_format");
         if (auctionItemFormatSection != null) {
             String materialName = auctionItemFormatSection.getString("material", "PAPER");
-            Material material = Material.matchMaterial(materialName.toUpperCase());
+            Material material = Material.matchMaterial(materialName);
             if (material == null) material = Material.PAPER;
 
             String displayName = MessageManager.translateColors(auctionItemFormatSection.getString("name", "&f{ItemName}"));
