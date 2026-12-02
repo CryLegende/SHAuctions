@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAuctions.manager;
 
+import org.Cry_Legende.sHAuctions.Dons;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
@@ -1087,12 +1088,10 @@ public class AuctionManager {
     }
 
     /**
-     * Donne l'objet au joueur ; ce qui ne rentre pas tombe à ses pieds au lieu d'être perdu.
+     * Donne l'objet au joueur, comme /give : ce qui ne rentre pas est posé sur lui, à son nom, au lieu d'être perdu.
      */
     void giveOrDrop(Player player, ItemStack item) {
-        for (ItemStack leftover : player.getInventory().addItem(item).values()) {
-            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
-        }
+        Dons.donner(player, item);
     }
 
     /**
