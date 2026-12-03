@@ -164,8 +164,7 @@ public class DatabaseManager {
                 "type TEXT NOT NULL DEFAULT 'SALE'," +
                 "highest_bid REAL," +
                 "highest_bidder_uuid TEXT," +
-                "highest_bidder_name TEXT," +
-                "UNIQUE (seller_uuid, item_serialized, list_timestamp)" +
+                "highest_bidder_name TEXT" +
                 ");";
             stmt.execute(auctionsTableSQL);
 
@@ -232,6 +231,16 @@ public class DatabaseManager {
         addColumnIfMissing(conn, stmt, "sold_items", "type", "TEXT NOT NULL DEFAULT 'SALE'");
         // 1 par défaut : les ventes déjà en base ne déclenchent aucun récapitulatif.
         addColumnIfMissing(conn, stmt, "sold_items", "seller_notified", "INTEGER NOT NULL DEFAULT 1");
+        // Deux lots identiques du même joueur dans la même seconde ne sont plus refusés (voir AuctionsUniqueMigration).
+        // En cas d'échec, la transaction est annulée et l'hôtel des ventes tourne comme avant.
+        try {
+            int kept = AuctionsUniqueMigration.run(conn);
+            if (kept >= 0) {
+                plugin.getLogger().info("Schema migration: removed UNIQUE (seller_uuid, item_serialized, list_timestamp) from table 'auctions' (" + kept + " auctions kept).");
+            }
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Schema migration: could not remove the UNIQUE constraint of table 'auctions', left as it was.", e);
+        }
     }
 
     /**
