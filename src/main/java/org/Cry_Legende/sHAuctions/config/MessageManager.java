@@ -144,47 +144,14 @@ public class MessageManager {
         }
     }
 
-    public void sendMessageNoPrefix(CommandSender sender, String key) {
-        sender.sendMessage(getMessage(key, false, new HashMap<>()));
-    }
-
-    public void sendMessageNoPrefix(CommandSender sender, String key, Map<String, String> placeholders) {
-        sender.sendMessage(getMessage(key, false, placeholders));
-    }
-
-    public void sendPlayerTitle(Player player, String titleKey, String subtitleKey, int fadeIn, int stay, int fadeOut) {
-        sendPlayerTitle(player, titleKey, subtitleKey, fadeIn, stay, fadeOut, new HashMap<>(), new HashMap<>());
-    }
-
-    public void sendPlayerTitle(Player player, String titleKey, String subtitleKey, int fadeIn, int stay, int fadeOut, Map<String, String> titlePlaceholders, Map<String, String> subtitlePlaceholders) {
-        String title = messagesConfig.getString("titles." + titleKey, "");
-        String subtitle = messagesConfig.getString("titles." + subtitleKey, "");
-
-        // Remplacer les placeholders pour le titre
-        Matcher titleMatcher = placeholderPattern.matcher(title);
-        StringBuffer titleSb = new StringBuffer();
-        while (titleMatcher.find()) {
-            String placeholderKey = titleMatcher.group(1);
-            String replacement = titlePlaceholders.getOrDefault(placeholderKey, "%" + placeholderKey + "%");
-            titleMatcher.appendReplacement(titleSb, Matcher.quoteReplacement(replacement));
+    /** Couleur RRGGBB au format des codes du jeu : §x§R§R§G§G§B§B. */
+    private static String hex(String rrggbb) {
+        StringBuilder out = new StringBuilder("§x");
+        for (char c : rrggbb.toCharArray()) {
+            out.append('§').append(c);
         }
-        titleMatcher.appendTail(titleSb);
-        title = translateColors(titleSb.toString());
-
-        // Remplacer les placeholders pour le sous-titre
-        Matcher subtitleMatcher = placeholderPattern.matcher(subtitle);
-        StringBuffer subtitleSb = new StringBuffer();
-        while (subtitleMatcher.find()) {
-            String placeholderKey = subtitleMatcher.group(1);
-            String replacement = subtitlePlaceholders.getOrDefault(placeholderKey, "%" + placeholderKey + "%");
-            subtitleMatcher.appendReplacement(subtitleSb, Matcher.quoteReplacement(replacement));
-        }
-        subtitleMatcher.appendTail(subtitleSb);
-        subtitle = translateColors(subtitleSb.toString());
-
-        player.sendTitle(title, subtitle, fadeIn, stay, fadeOut);
+        return out.toString();
     }
-
 
     public static String translateColors(String message) {
         if (message == null) return "";
@@ -196,7 +163,7 @@ public class MessageManager {
         Matcher matcher = HEX_PATTERN.matcher(message);
         while (matcher.find()) {
             try {
-                message = message.replace(matcher.group(), net.md_5.bungee.api.ChatColor.of("#" + matcher.group(1)).toString());
+                message = message.replace(matcher.group(), hex(matcher.group(1)));
             } catch (Exception e) {
                 // Ignorer si le code hex n'est pas valide, ou si sur une version < 1.16
             }
@@ -207,7 +174,7 @@ public class MessageManager {
             try {
                 String hexString = matcher.group().replace("&x", "").replace("&", "");
                 if (hexString.length() == 6) {
-                    message = message.replace(matcher.group(), net.md_5.bungee.api.ChatColor.of("#" + hexString).toString());
+                    message = message.replace(matcher.group(), hex(hexString));
                 }
             } catch (NoClassDefFoundError | Exception e) {
                 // Ignorer si md_5.bungee.api.ChatColor n'est pas disponible (versions très anciennes ou environnement de test sans)

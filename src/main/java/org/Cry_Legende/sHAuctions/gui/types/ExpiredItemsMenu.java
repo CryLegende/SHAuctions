@@ -30,7 +30,7 @@ public class ExpiredItemsMenu extends AbstractMenu {
     private final AuctionManager auctionManager;
     private List<ExpiredItem> currentExpiredPageItems; // Garder private, accessible via getter
     // Liste lue par preparePageData et réutilisée par initializeItems (une seule requête par affichage)
-    private List<ExpiredItem> allUnclaimedItems = new ArrayList<>();
+    private volatile List<ExpiredItem> allUnclaimedItems = new ArrayList<>();
 
     public ExpiredItemsMenu(SHAuctions plugin, GUIManager guiManager, Player viewer) {
         super(plugin, guiManager, "expired_items", viewer);
@@ -45,13 +45,25 @@ public class ExpiredItemsMenu extends AbstractMenu {
     }
 
     @Override
+    protected boolean readsDatabase() {
+        return true;
+    }
+
+    /** Invendus du joueur, objets déjà lus. */
+    @Override
+    protected void loadData() {
+        List<ExpiredItem> items = expiredItemDAO.getUnclaimedExpiredItemsByOwner(viewer.getUniqueId());
+        items.forEach(ExpiredItem::getItemStack);
+        allUnclaimedItems = items;
+    }
+
+    @Override
     protected void preparePageData() {
         if (menuDefinition == null) {
             this.totalPages = 1;
             this.currentPage = 1;
             return;
         }
-        allUnclaimedItems = expiredItemDAO.getUnclaimedExpiredItemsByOwner(viewer.getUniqueId());
         List<Integer> displaySlots = menuDefinition.getAuctionItemSlots();
         int itemsPerPage = (displaySlots != null && !displaySlots.isEmpty()) ? displaySlots.size() : 1;
         if (itemsPerPage == 0) itemsPerPage = 1;
@@ -188,10 +200,7 @@ public class ExpiredItemsMenu extends AbstractMenu {
 
     private void handleExpiredItemClick(ExpiredItem expiredItem, ClickType clickType) {
         if (clickType.isLeftClick()) { // Action de réclamation par défaut sur clic gauche
-            boolean claimed = auctionManager.claimExpiredItem(viewer, expiredItem.getId());
-            if (claimed) {
-                this.refresh(); // Utiliser refresh() pour ne pas jouer de son et reconstruire
-            }
+            auctionManager.claimExpiredItem(viewer, expiredItem.getId(), this::refresh);
             // Si !claimed, AuctionManager a envoyé un message (inventaire plein, etc.)
         }
     }

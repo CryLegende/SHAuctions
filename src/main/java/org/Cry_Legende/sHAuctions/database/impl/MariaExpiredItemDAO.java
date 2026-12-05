@@ -123,6 +123,17 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
     }
 
     @Override
+    public boolean markAsUnclaimed(long id) {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claimed = 0 WHERE id = ? AND claimed = 1")) {
+            ps.setLong(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            logger.log(Level.SEVERE, "Error unmarking expired item: " + id, e);
+            return false;
+        }
+    }
+
+    @Override
     public int clearExpiredItems(long olderThanTimestamp, boolean removeOnlyClaimed) {
         String sql;
         if (removeOnlyClaimed) {

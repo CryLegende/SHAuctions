@@ -33,6 +33,9 @@ public abstract class AbstractMenu implements InventoryHolder {
     protected int currentPage = 1;
     protected int totalPages = 1;
 
+    /** Temps restant affiché par case, pour le compte à rebours (fil principal). */
+    public final Map<Integer, String> shownRemaining = new HashMap<>();
+
     public AbstractMenu(SHAuctions plugin, GUIManager guiManager, String menuName, Player viewer) {
         this.plugin = plugin;
         this.guiManager = guiManager;
@@ -52,6 +55,15 @@ public abstract class AbstractMenu implements InventoryHolder {
 
     public abstract void handleClick(int slot, ItemStack clickedItem, org.bukkit.event.inventory.ClickType clickType);
 
+    /** Vrai si le menu lit la base avant de s'afficher (historique, invendus, recherches). */
+    protected boolean readsDatabase() {
+        return false;
+    }
+
+    /** Lecture en base faite avant l'affichage, sur un fil de flux (jamais sur le fil principal). */
+    protected void loadData() {
+    }
+
     /**
      * Ouvre le menu sans bruit (commande, ou reconstruction après une action).
      */
@@ -68,12 +80,29 @@ public abstract class AbstractMenu implements InventoryHolder {
     public void open(boolean navigation) {
         if (menuDefinition == null) {
             viewer.sendMessage(plugin.getMessageManager().getMessage("gui_menu_missing", false, Map.of("menu", String.valueOf(menuName))));
-            if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
+            if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                 viewer.closeInventory();
             }
             return;
         }
+        if (readsDatabase()) {
+            // Lu hors du fil principal, affiché au tick suivant
+            org.Cry_Legende.sHAuctions.util.Fils fils = plugin.getFils();
+            fils.flux(() -> {
+                loadData();
+                fils.plusTard(() -> show(navigation));
+            });
+            return;
+        }
+        show(navigation);
+    }
 
+    private void show(boolean navigation) {
+        if (viewer == null || !viewer.isOnline()) {
+            return;
+        }
+
+        shownRemaining.clear();
         preparePageData(); // Calcule totalPages, ajuste currentPage
         String title = PlaceholderUtil.applyPlaceholders(menuDefinition.getTitle(), getGlobalPlaceholders());
 
@@ -165,9 +194,16 @@ public abstract class AbstractMenu implements InventoryHolder {
                 continue;
             }
             if (itemStack == null) {
-                itemStack = ItemUtil.createItemStack(itemDef.getMaterial(), 1, PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders), PlaceholderUtil.applyPlaceholdersInList(itemDef.getLore(), placeholders));
-                if (itemDef.getMaterial() == Material.PLAYER_HEAD && extraData.containsKey("texture")) {
-                    itemStack = guiManager.applyHeadTexture(itemStack, (String) extraData.get("texture"));
+                String name = PlaceholderUtil.applyPlaceholders(itemDef.getDisplayName(), placeholders);
+                List<String> lore = PlaceholderUtil.applyPlaceholdersInList(itemDef.getLore(), placeholders);
+                // Même texte que la dernière fois (vitres, boutons) : l'objet déjà construit est repris
+                itemStack = itemDef.built(name, lore);
+                if (itemStack == null) {
+                    itemStack = ItemUtil.createItemStack(itemDef.getMaterial(), 1, name, lore);
+                    if (itemDef.getMaterial() == Material.PLAYER_HEAD && extraData.containsKey("texture")) {
+                        itemStack = guiManager.applyHeadTexture(itemStack, (String) extraData.get("texture"));
+                    }
+                    itemDef.remember(name, lore, itemStack);
                 }
             }
             inventory.setItem(slot, itemStack);

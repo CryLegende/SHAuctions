@@ -212,10 +212,7 @@ public class AuctionHouseMenu extends AbstractMenu {
                 viewer.closeInventory();
                 plugin.getMessageManager().sendMessage(viewer, "cancel_reason_prompt");
             } else if (auctionItem.getSellerUuid().equals(viewer.getUniqueId()) && plugin.getConfigManager().getBoolean("misc.allow_self_cancel", true)) {
-                boolean cancelled = plugin.getAuctionManager().cancelAuction(viewer, auctionItem.getId(), false);
-                if (cancelled) {
-                    this.open();
-                }
+                plugin.getAuctionManager().cancelAuction(viewer, auctionItem.getId(), false, null, this::open);
             }
         }
     }

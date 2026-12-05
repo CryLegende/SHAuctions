@@ -5,12 +5,12 @@ import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.manager.ChatInputManager;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
 
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.UUID;
@@ -18,9 +18,7 @@ import java.util.UUID;
 /**
  * Intercepte les messages de chat des joueurs en attente d'une saisie (enchère ou raison d'annulation).
  *
- * <p>Le parsing du message se fait sur le thread de chat asynchrone, mais toute mutation
- * (économie, base de données) est planifiée sur le thread principal via le scheduler Bukkit,
- * ce qui sérialise les opérations et garantit la sûreté en cas de saisies simultanées.</p>
+ * <p>Le message est lu sur le fil du chat ; la mise ou l'annulation repart du fil principal, comme un clic de menu.</p>
  */
 public class ChatInputListener implements Listener {
 
@@ -37,7 +35,7 @@ public class ChatInputListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onPlayerChat(AsyncPlayerChatEvent event) {
+    public void onPlayerChat(AsyncChatEvent event) {
         final Player player = event.getPlayer();
         ChatInputManager.PendingInput pending = chatInputManager.peek(player.getUniqueId());
         if (pending == null) {
@@ -47,7 +45,7 @@ public class ChatInputListener implements Listener {
         // Empêcher la diffusion du message dans le chat public.
         event.setCancelled(true);
 
-        final String raw = event.getMessage().trim();
+        final String raw = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
 
         // Annulation par mot-clé.
         if (isCancelKeyword(raw)) {
@@ -69,7 +67,7 @@ public class ChatInputListener implements Listener {
             // L'attente reste active pendant le traitement : elle n'est retirée qu'une fois la mise acceptée
             // (ou devenue impossible). Une mise refusée (trop basse, solde...) redemande, au lieu de laisser
             // le montant retapé partir dans le chat public.
-            Bukkit.getScheduler().runTask(plugin, () -> processBid(player, auctionId, amount));
+            plugin.getFils().plusTard(() -> processBid(player, auctionId, amount));
         } else if (type == ChatInputManager.InputType.CANCEL_REASON) {
             if (raw.isEmpty()) {
                 messageManager.sendMessage(player, "cancel_reason_empty");
@@ -77,7 +75,7 @@ public class ChatInputListener implements Listener {
             }
             chatInputManager.consume(player.getUniqueId());
             final String reason = raw;
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            plugin.getFils().plusTard(() -> {
                 if (player.isOnline()) {
                     plugin.getAuctionManager().cancelAuction(player, auctionId, true, reason);
                 }
@@ -103,22 +101,19 @@ public class ChatInputListener implements Listener {
      */
     private void processBid(Player player, long auctionId, double amount) {
         final ChatInputManager.InputType type = ChatInputManager.InputType.BID;
-        boolean retry = false;
-        try {
-            if (player.isOnline()) {
-                boolean accepted = plugin.getAuctionManager().placeBid(player, auctionId, amount);
-                retry = !accepted && canStillBid(player, auctionId);
-                if (retry) {
-                    messageManager.sendMessage(player, "bid_retry_prompt");
-                }
-            }
-        } finally {
+        if (!player.isOnline()) {
+            chatInputManager.finish(player.getUniqueId(), type, auctionId);
+            return;
+        }
+        plugin.getAuctionManager().placeBid(player, auctionId, amount, accepted -> {
+            boolean retry = !accepted && player.isOnline() && canStillBid(player, auctionId);
             if (retry) {
+                messageManager.sendMessage(player, "bid_retry_prompt");
                 chatInputManager.refresh(player.getUniqueId(), type, auctionId);
             } else {
                 chatInputManager.finish(player.getUniqueId(), type, auctionId);
             }
-        }
+        });
     }
 
     /** L'enchère est-elle toujours ouverte à une mise de ce joueur ? (sinon inutile de continuer à attendre) */

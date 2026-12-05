@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHAuctions.serverauction;
 
-import net.md_5.bungee.api.chat.TextComponent;
+import net.kyori.adventure.text.Component;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
@@ -338,14 +338,23 @@ public final class ServerAuctionManager {
         }
         for (Entry entry : due.toLaunch()) {
             Lot lot = drawLot(entry.kind(), parseLots(entry.kind(), false));
-            long id = lot == null ? -1 : create(lot, entry.duration());
-            if (id < 0) {
-                plugin.getLogger().warning(label(entry.kind()) + " du serveur de " + format(entry.start()) + " non lancée (aucun lot valide ou erreur base).");
-                entry.missed();
-            } else {
-                entry.launched(lot.id(), id);
-            }
             changed = true;
+            if (lot == null) {
+                plugin.getLogger().warning(label(entry.kind()) + " du serveur de " + format(entry.start()) + " non lancée (aucun lot valide).");
+                entry.missed();
+                continue;
+            }
+            // Marquée lancée tout de suite : le passage suivant ne la relance pas pendant l'écriture en base
+            entry.launched(lot.id(), -1);
+            create(lot, entry.duration(), id -> {
+                if (id < 0) {
+                    plugin.getLogger().warning(label(entry.kind()) + " du serveur de " + format(entry.start()) + " non lancée (erreur base).");
+                    entry.missed();
+                } else {
+                    entry.launched(lot.id(), id);
+                }
+                save();
+            });
         }
         if (changed) {
             save();
@@ -405,42 +414,51 @@ public final class ServerAuctionManager {
         return item;
     }
 
-    /** Met le lot aux enchères ou en vente, l'annonce et prévient les autres serveurs. @return l'id de l'annonce, ou -1 */
-    private long create(Lot lot, long durationSeconds) {
+    /**
+     * Met le lot aux enchères ou en vente (fil principal) : l'objet est préparé ici, l'annonce écrite en base hors du fil
+     * principal, puis elle est annoncée ; {@code done} reçoit l'id de l'annonce (ou -1) sur le fil principal.
+     */
+    private void create(Lot lot, long durationSeconds, java.util.function.LongConsumer done) {
         ItemStack item = buildItem(lot);
         boolean auction = lot.kind() == Kind.ENCHERE;
         String seller = sellerName(lot.kind());
-        long id = auction
-            ? auctions().addBidAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds)
-            : auctions().addAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds);
-        if (id == -1) {
-            plugin.getLogger().severe(label(lot.kind()) + " du serveur (lot " + lot.id() + ") non enregistrée en base.");
-            return -1;
-        }
-        AuctionManager am = plugin.getAuctionManager();
-        String name = plain(label(item));
-        if (auction) {
-            am.writeLog("encheres-serveur-lancement", "encheres-serveur", "%lot% -> mis aux enchères par le serveur : %item% (départ %price% SHCoins, durée %duration%)",
-                "%lot%", lot.id(), "%item%", name, "%price%", AuctionManager.logPrice(lot.price()), "%duration%", TimeUtil.formatDuration(durationSeconds));
-        } else {
-            am.writeLog("ventes-serveur-mise-en-vente", "ventes-serveur", "%lot% -> mis en vente par le serveur : %item% (%price% SHCoins, durée %duration%)",
-                "%lot%", lot.id(), "%item%", name, "%price%", AuctionManager.logPrice(lot.price()), "%duration%", TimeUtil.formatDuration(durationSeconds));
-        }
-        plugin.getLogger().info((auction ? "ENCHÈRE" : "VENTE") + " DU SERVEUR: lot " + lot.id() + " (" + name + ") à "
-            + AuctionManager.logPrice(lot.price()) + ", durée " + TimeUtil.formatDuration(durationSeconds) + " (ID: " + id + ").");
-        AuctionItem listed = auctions().getAuctionById(id);
-        if (listed != null) {
-            sendAnnouncement(listed);
+        org.Cry_Legende.sHAuctions.util.Fils fils = plugin.getFils();
+        fils.flux(() -> {
+            long id = auction
+                ? auctions().addBidAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds)
+                : auctions().addAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds);
+            AuctionItem listed = id < 0 ? null : auctions().getAuctionById(id);
             SharedFlows shared = plugin.getSharedFlows();
-            if (shared != null) {
+            if (listed != null && shared != null) {
                 shared.serverListed(listed);
             }
-            Bukkit.getPluginManager().callEvent(new AuctionItemListedEvent(listed));
-        }
-        if (auction) {
-            plugin.getGuiManager().refreshOpenBidMenus();
-        }
-        return id;
+            fils.principal(() -> {
+                if (id < 0) {
+                    plugin.getLogger().severe(label(lot.kind()) + " du serveur (lot " + lot.id() + ") non enregistrée en base.");
+                    done.accept(-1);
+                    return;
+                }
+                AuctionManager am = plugin.getAuctionManager();
+                String name = plain(label(item));
+                if (auction) {
+                    am.writeLog("encheres-serveur-lancement", "encheres-serveur", "%lot% -> mis aux enchères par le serveur : %item% (départ %price% SHCoins, durée %duration%)",
+                        "%lot%", lot.id(), "%item%", name, "%price%", AuctionManager.logPrice(lot.price()), "%duration%", TimeUtil.formatDuration(durationSeconds));
+                } else {
+                    am.writeLog("ventes-serveur-mise-en-vente", "ventes-serveur", "%lot% -> mis en vente par le serveur : %item% (%price% SHCoins, durée %duration%)",
+                        "%lot%", lot.id(), "%item%", name, "%price%", AuctionManager.logPrice(lot.price()), "%duration%", TimeUtil.formatDuration(durationSeconds));
+                }
+                plugin.getLogger().info((auction ? "ENCHÈRE" : "VENTE") + " DU SERVEUR: lot " + lot.id() + " (" + name + ") à "
+                    + AuctionManager.logPrice(lot.price()) + ", durée " + TimeUtil.formatDuration(durationSeconds) + " (ID: " + id + ").");
+                if (listed != null) {
+                    sendAnnouncement(listed);
+                    Bukkit.getPluginManager().callEvent(new AuctionItemListedEvent(listed));
+                }
+                if (auction) {
+                    plugin.getGuiManager().refreshOpenBidMenus();
+                }
+                done.accept(id);
+            });
+        });
     }
 
     /** Nom affiché d'un lot : « 3 x Clé Ordinaire », ou le nom seul pour un exemplaire. */
@@ -473,11 +491,11 @@ public final class ServerAuctionManager {
         long remaining = listed.getExpireTimestamp() - System.currentTimeMillis() / 1000L;
         ph.put("duration", TimeUtil.formatDuration(Math.max(0, remaining)));
         String template = messages().getMessage(key, false, ph);
-        TextComponent line = plugin.getAuctionManager().itemAnnouncement(template, item, label(item), auction ? "/hdv encheres" : "/hdv",
+        Component line = plugin.getAuctionManager().itemAnnouncement(template, item, label(item), auction ? "/hdv encheres" : "/hdv",
             messages().getMessage(key + "_hover", false));
         String sound = config().getString(section(auction ? Kind.ENCHERE : Kind.VENTE) + "son-annonce", "");
         for (Player online : Bukkit.getOnlinePlayers()) {
-            online.spigot().sendMessage(line);
+            online.sendMessage(line);
             config().play(online, sound);
         }
     }
@@ -662,19 +680,23 @@ public final class ServerAuctionManager {
             messages().sendMessage(sender, "invalid_duration_format");
             return;
         }
-        long id = create(lot, duration);
-        if (id < 0) {
-            messages().sendMessage(sender, "generic_error_occurred", Map.of("error_details", "voir la console"));
-            return;
-        }
-        if (isActive()) {
-            schedule.addForced(kind, System.currentTimeMillis() / 1000L, duration, lot.id(), id);
-            save();
-        }
-        messages().sendMessage(sender, "server_launch_done", Map.of(
-            "kind", messages().getMessage("server_plan_kind." + kind.id(), false),
-            "lot", lot.id(),
-            "duration", TimeUtil.formatDuration(duration)));
+        Kind launched = kind;
+        Lot chosen = lot;
+        long length = duration;
+        create(lot, duration, id -> {
+            if (id < 0) {
+                messages().sendMessage(sender, "generic_error_occurred", Map.of("error_details", messages().getMessage("erreurs-detail.console", false)));
+                return;
+            }
+            if (isActive()) {
+                schedule.addForced(launched, System.currentTimeMillis() / 1000L, length, chosen.id(), id);
+                save();
+            }
+            messages().sendMessage(sender, "server_launch_done", Map.of(
+                "kind", messages().getMessage("server_plan_kind." + launched.id(), false),
+                "lot", chosen.id(),
+                "duration", TimeUtil.formatDuration(length)));
+        });
     }
 
     /** /shauctions skip [vente|enchere] */

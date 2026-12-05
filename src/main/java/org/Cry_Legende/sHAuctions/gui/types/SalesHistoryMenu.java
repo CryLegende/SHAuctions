@@ -31,6 +31,9 @@ public class SalesHistoryMenu extends AbstractMenu {
 
     private final SoldItemDAO soldItemDAO;
     private final ConfigManager configManager;
+    // Lus hors du fil principal avant chaque affichage
+    private volatile int loadedTotal;
+    private volatile List<SoldItem> loadedPage = new java.util.ArrayList<>();
     private List<SoldItem> currentHistoryPageItems; // Garder private, accessible via getter
     private final boolean isGlobalHistoryView;
     private final UUID targetPlayerUuidView;
@@ -58,6 +61,27 @@ public class SalesHistoryMenu extends AbstractMenu {
     }
 
     @Override
+    protected boolean readsDatabase() {
+        return true;
+    }
+
+    /** Historique global, ou ventes du joueur visé : nombre total et page demandée, objets déjà lus. */
+    @Override
+    protected void loadData() {
+        List<Integer> displaySlots = menuDefinition.getAuctionItemSlots();
+        int itemsPerPage = (displaySlots != null && !displaySlots.isEmpty()) ? displaySlots.size() : 1;
+        UUID actualTarget = (this.targetPlayerUuidView != null) ? this.targetPlayerUuidView : viewer.getUniqueId();
+        int total = isGlobalHistoryView ? soldItemDAO.countGlobalSalesHistory() : soldItemDAO.countSalesBySeller(actualTarget);
+        int pages = Math.max(1, (int) Math.ceil((double) total / itemsPerPage));
+        int page = Math.max(1, Math.min(this.currentPage, pages));
+        List<SoldItem> items = isGlobalHistoryView ? soldItemDAO.getGlobalSalesHistory(page, itemsPerPage)
+            : soldItemDAO.getSalesBySeller(actualTarget, page, itemsPerPage);
+        items.forEach(SoldItem::getItemStack);
+        this.loadedTotal = total;
+        this.loadedPage = items;
+    }
+
+    @Override
     protected void preparePageData() {
         if (menuDefinition == null) {
             this.totalPages = 1;
@@ -67,17 +91,7 @@ public class SalesHistoryMenu extends AbstractMenu {
         List<Integer> displaySlots = menuDefinition.getAuctionItemSlots();
         int itemsPerPage = (displaySlots != null && !displaySlots.isEmpty()) ? displaySlots.size() : 1;
         if (itemsPerPage == 0) itemsPerPage = 1;
-        int totalHistoryItems;
-
-        if (isGlobalHistoryView) {
-            totalHistoryItems = soldItemDAO.countGlobalSalesHistory();
-        } else {
-            UUID actualTarget = (this.targetPlayerUuidView != null) ? this.targetPlayerUuidView : viewer.getUniqueId();
-            // Pour un historique complet, il faudrait sommer les ventes ET les achats
-            // Pour l'instant, on se base sur les ventes du joueur comme exemple.
-            totalHistoryItems = soldItemDAO.countSalesBySeller(actualTarget);
-        }
-        setTotalPages((int) Math.ceil((double) totalHistoryItems / itemsPerPage));
+        setTotalPages((int) Math.ceil((double) loadedTotal / itemsPerPage));
         this.currentPage = Math.max(1, Math.min(this.currentPage, this.totalPages));
     }
 
@@ -91,14 +105,7 @@ public class SalesHistoryMenu extends AbstractMenu {
         if (displaySlots == null || displaySlots.isEmpty()) {
             plugin.getLogger().warning("No 'auction_item_slots' defined in menu: " + menuName);
         } else {
-            int itemsPerPage = displaySlots.size();
-            if (isGlobalHistoryView) {
-                this.currentHistoryPageItems = soldItemDAO.getGlobalSalesHistory(this.currentPage, itemsPerPage);
-            } else {
-                UUID actualTarget = (this.targetPlayerUuidView != null) ? this.targetPlayerUuidView : viewer.getUniqueId();
-                // Afficher les ventes du joueur. Pour un historique complet, il faudrait une logique pour combiner/sélectionner ventes/achats.
-                this.currentHistoryPageItems = soldItemDAO.getSalesBySeller(actualTarget, this.currentPage, itemsPerPage);
-            }
+            this.currentHistoryPageItems = loadedPage;
 
             GuiItemDefinition historyItemFormat = menuDefinition.getAuctionItemFormat();
             if (historyItemFormat == null) {
@@ -236,10 +243,10 @@ public class SalesHistoryMenu extends AbstractMenu {
     public Map<String, String> getGlobalPlaceholders() {
         Map<String, String> placeholders = super.getGlobalPlaceholders();
         if (isGlobalHistoryView) {
-            placeholders.put("{HistoryScope}", "Global");
+            placeholders.put("{HistoryScope}", plugin.getMessageManager().getMessage("historique-portee-globale", false));
         } else {
             OfflinePlayer op = (targetPlayerUuidView != null) ? Bukkit.getOfflinePlayer(targetPlayerUuidView) : viewer;
-            placeholders.put("{HistoryScope}", op.getName() != null ? op.getName() : "Personnel");
+            placeholders.put("{HistoryScope}", op.getName() != null ? op.getName() : plugin.getMessageManager().getMessage("historique-portee-personnelle", false));
         }
         return placeholders;
     }
@@ -251,14 +258,14 @@ public class SalesHistoryMenu extends AbstractMenu {
         if (itemNameForPlaceholder == null || itemNameForPlaceholder.isEmpty()) {
             itemNameForPlaceholder = soldItem.getItemNameDisplay(); // Fallback sur le nom stocké
         }
-        placeholders.put("{ItemName}", itemNameForPlaceholder != null ? itemNameForPlaceholder : "Item Vendu"); // Dernier fallback
+        placeholders.put("{ItemName}", itemNameForPlaceholder != null ? itemNameForPlaceholder : plugin.getMessageManager().getMessage("historique-objet-vendu", false));
         placeholders.put("{Price}", PriceFormatterUtil.formatPrice(soldItem.getPrice()));
         placeholders.put("{CurrencySymbol}", configManager.getString("economy.currency_symbol", "$"));
         placeholders.put("{SellerName}", soldItem.getSellerName());
         placeholders.put("{BuyerName}", soldItem.getBuyerName());
         placeholders.put("{SoldTimestamp}", TimeUtil.formatDate(soldItem.getSoldTimestamp()));
         placeholders.put("{SoldID}", String.valueOf(soldItem.getId()));
-        placeholders.put("{SaleType}", soldItem.isBid() ? "Enchère" : "Vente directe");
+        placeholders.put("{SaleType}", plugin.getMessageManager().getMessage(soldItem.isBid() ? "historique-type-enchere" : "historique-type-vente", false));
         return placeholders;
     }
 

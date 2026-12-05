@@ -59,8 +59,8 @@ public class WantedCommand implements SubCommand {
             plugin.getGuiManager().openOwnWantedMenu(player, 1);
         } else if (args.length == 1 && args[0].equalsIgnoreCase("nouvelle")) {
             plugin.getWantedManager().openCreateDialog(player);
-        } else if (plugin.getWantedManager().create(player, String.join(" ", args))) {
-            plugin.getGuiManager().openWantedMenu(player, 1);
+        } else {
+            plugin.getWantedManager().create(player, String.join(" ", args), () -> plugin.getGuiManager().openWantedMenu(player, 1));
         }
     }
 

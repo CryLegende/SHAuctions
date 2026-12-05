@@ -2,139 +2,108 @@ package org.Cry_Legende.sHAuctions.util;
 
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.io.BukkitObjectInputStream;
-import org.bukkit.util.io.BukkitObjectOutputStream;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.logging.Level;
-import java.util.logging.Logger; // Assurez-vous d'utiliser java.util.logging.Logger
+import java.util.logging.Logger;
 
-public class SerializationUtil {
+/**
+ * Objets de l'HDV en base : {@link ItemStack#serializeAsBytes()} en Base64 (format de Paper, avec sa version de
+ * données : un objet enregistré aujourd'hui est mis à jour tout seul par les versions suivantes du jeu).
+ * <p>
+ * L'ancien format (flux d'objets Java de Bukkit, Base64 commençant par {@code rO0}) n'est plus jamais écrit. Il est lu
+ * pour convertir les objets déjà enregistrés ({@link #convertLegacy(String)}), et le reste lisible au cas où un objet
+ * n'aurait pas pu l'être.
+ */
+public final class SerializationUtil {
 
-    private static Logger logger; // Initialisé par le plugin principal
+    /** Début en Base64 d'un flux d'objets Java (octets AC ED 00 05). */
+    private static final String LEGACY_PREFIX = "rO0";
 
-    // Méthode pour initialiser le logger depuis la classe principale du plugin
+    private static Logger logger;
+
+    private SerializationUtil() {
+    }
+
     public static void init(Logger pluginLogger) {
         logger = pluginLogger;
     }
 
-    /**
-     * Sérialise un ItemStack en une chaîne Base64.
-     *
-     * @param itemStack L'ItemStack à sérialiser.
-     * @return Une chaîne encodée en Base64 représentant l'ItemStack, ou null en cas d'erreur.
-     */
+    /** L'objet au format actuel, ou null s'il est vide ou illisible. */
     public static String serializeItemStack(ItemStack itemStack) {
-        if (itemStack == null) {
-            return null;
-        }
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-             BukkitObjectOutputStream dataOutput = new BukkitObjectOutputStream(outputStream)) {
-
-            dataOutput.writeObject(itemStack);
-            return Base64.getEncoder().encodeToString(outputStream.toByteArray());
-
-        } catch (IOException e) {
-            if (logger != null) {
-                logger.log(Level.SEVERE, "Error serializing ItemStack: " + itemStack.getType(), e);
-            } else {
-                System.err.println("Error serializing ItemStack (logger not initialized): " + e.getMessage());
-            }
-            return null;
-        }
-    }
-
-    /**
-     * Désérialise une chaîne Base64 en un ItemStack.
-     *
-     * @param base64String La chaîne Base64 à désérialiser.
-     * @return L'ItemStack désérialisé, ou null en cas d'erreur ou si la chaîne est invalide.
-     */
-    public static ItemStack deserializeItemStack(String base64String) {
-        if (base64String == null || base64String.isEmpty()) {
+        if (itemStack == null || itemStack.getType().isAir()) {
             return null;
         }
         try {
-            byte[] decodedData = Base64.getDecoder().decode(base64String);
-            try (ByteArrayInputStream inputStream = new ByteArrayInputStream(decodedData);
-                 BukkitObjectInputStream dataInput = new BukkitObjectInputStream(inputStream)) {
-
-                return (ItemStack) dataInput.readObject();
-
-            }
-        } catch (IOException | ClassNotFoundException | IllegalArgumentException e) {
-            // IllegalArgumentException peut être levée par Base64.getDecoder().decode() si la chaîne n'est pas valide
-            if (logger != null) {
-                logger.log(Level.SEVERE, "Error deserializing ItemStack from Base64 string", e);
-            } else {
-                System.err.println("Error deserializing ItemStack (logger not initialized): " + e.getMessage());
-            }
+            return Base64.getEncoder().encodeToString(itemStack.serializeAsBytes());
+        } catch (RuntimeException e) {
+            log("Objet non enregistrable : " + itemStack.getType(), e);
             return null;
         }
     }
 
-    /**
-     * Sérialise un tableau d'ItemStack en une chaîne Base64.
-     * Utile pour stocker des inventaires entiers, bien que non directement utilisé pour les enchères individuelles.
-     *
-     * @param items Le tableau d'ItemStack à sérialiser.
-     * @return Une chaîne encodée en Base64, ou null en cas d'erreur.
-     */
-    public static String serializeItemStacks(ItemStack[] items) {
-        if (items == null) {
+    /** L'objet enregistré (format actuel ou ancien), ou null s'il est illisible. */
+    public static ItemStack deserializeItemStack(String encoded) {
+        if (encoded == null || encoded.isEmpty()) {
             return null;
         }
-        try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-             BukkitObjectOutputStream dataOutput = new BukkitObjectOutputStream(outputStream)) {
-
-            dataOutput.writeInt(items.length); // Écrire la taille du tableau en premier
-            for (ItemStack item : items) {
-                dataOutput.writeObject(item); // Peut écrire des objets null si un slot est vide
-            }
-            return Base64.getEncoder().encodeToString(outputStream.toByteArray());
-
-        } catch (IOException e) {
-            if (logger != null) {
-                logger.log(Level.SEVERE, "Error serializing ItemStack array", e);
-            } else {
-                System.err.println("Error serializing ItemStack array (logger not initialized): " + e.getMessage());
-            }
-            return null;
-        }
-    }
-
-    /**
-     * Désérialise une chaîne Base64 en un tableau d'ItemStack.
-     *
-     * @param base64String La chaîne Base64 à désérialiser.
-     * @return Un tableau d'ItemStack, ou null en cas d'erreur.
-     */
-    public static ItemStack[] deserializeItemStacks(String base64String) {
-        if (base64String == null || base64String.isEmpty()) {
-            return null;
+        if (isLegacy(encoded)) {
+            return readLegacy(encoded);
         }
         try {
-            byte[] decodedData = Base64.getDecoder().decode(base64String);
-            try (ByteArrayInputStream inputStream = new ByteArrayInputStream(decodedData);
-                 BukkitObjectInputStream dataInput = new BukkitObjectInputStream(inputStream)) {
-
-                int size = dataInput.readInt();
-                ItemStack[] items = new ItemStack[size];
-                for (int i = 0; i < size; i++) {
-                    items[i] = (ItemStack) dataInput.readObject(); // Peut lire des objets null
-                }
-                return items;
-
-            }
-        } catch (IOException | ClassNotFoundException | IllegalArgumentException e) {
-            if (logger != null) {
-                logger.log(Level.SEVERE, "Error deserializing ItemStack array from Base64 string", e);
-            } else {
-                System.err.println("Error deserializing ItemStack array (logger not initialized): " + e.getMessage());
-            }
+            return ItemStack.deserializeBytes(Base64.getDecoder().decode(encoded));
+        } catch (RuntimeException e) {
+            log("Objet enregistré illisible", e);
             return null;
+        }
+    }
+
+    /** Vrai pour un objet encore à l'ancien format. */
+    public static boolean isLegacy(String encoded) {
+        return encoded != null && encoded.startsWith(LEGACY_PREFIX);
+    }
+
+    /**
+     * Convertit un objet de l'ancien format au format actuel, vérifié : le nouvel enregistrement relu doit donner exactement
+     * le même objet (matière, quantité et toutes ses données).
+     *
+     * @return l'objet au format actuel, ou null si l'ancien est illisible ou si la relecture diffère (l'ancien est alors gardé)
+     */
+    public static String convertLegacy(String encoded) {
+        ItemStack old = readLegacy(encoded);
+        if (old == null) {
+            return null;
+        }
+        String converted = serializeItemStack(old);
+        if (converted == null) {
+            return null;
+        }
+        ItemStack back;
+        try {
+            back = ItemStack.deserializeBytes(Base64.getDecoder().decode(converted));
+        } catch (RuntimeException e) {
+            return null;
+        }
+        return old.equals(back) ? converted : null;
+    }
+
+    @SuppressWarnings("deprecation") // lecture des objets enregistrés avant le format actuel
+    private static ItemStack readLegacy(String encoded) {
+        try (BukkitObjectInputStream in = new BukkitObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(encoded)))) {
+            return (ItemStack) in.readObject();
+        } catch (IOException | ClassNotFoundException | RuntimeException e) {
+            log("Objet à l'ancien format illisible", e);
+            return null;
+        }
+    }
+
+    /** Une ligne d'avertissement ; la pile complète seulement au niveau FINE. */
+    private static void log(String message, Throwable e) {
+        if (logger != null) {
+            logger.warning(message + " (" + e + ")");
+            logger.log(Level.FINE, message, e);
         }
     }
 }

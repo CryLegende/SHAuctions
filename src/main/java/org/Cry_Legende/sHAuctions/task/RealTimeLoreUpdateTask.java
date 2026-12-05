@@ -115,6 +115,11 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         if (auctionItem == null || auctionItem.isExpired()) {
             return;
         }
+        // Rien à refaire si le temps affiché n'a pas changé depuis le dernier passage
+        String remaining = TimeUtil.formatDuration(Math.max(0, auctionItem.getExpireTimestamp() - (System.currentTimeMillis() / 1000L)));
+        if (remaining.equals(menuContext.shownRemaining.put(slot, remaining))) {
+            return;
+        }
 
         ItemStack currentStackInSlot = inventory.getItem(slot);
         if (currentStackInSlot == null || currentStackInSlot.getType().isAir()) {
@@ -136,7 +141,7 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
         placeholders.put("{ListTime}", TimeUtil.formatDate(auctionItem.getListTimestamp()));
         placeholders.put("{ExpireTime}", TimeUtil.formatDate(auctionItem.getExpireTimestamp()));
-        placeholders.put("{RemainingTime}", TimeUtil.formatDuration(Math.max(0, auctionItem.getExpireTimestamp() - (System.currentTimeMillis() / 1000L)))); // Assurer >= 0
+        placeholders.put("{RemainingTime}", remaining);
         placeholders.put("{AuctionID}", String.valueOf(auctionItem.getId()));
 
         boolean isStaff = menuContext.getViewer().hasPermission("shauctions.cancel.others");
@@ -189,6 +194,11 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         if (auctionItem == null || auctionItem.isExpired()) {
             return;
         }
+        // Rien à refaire si le temps affiché n'a pas changé depuis le dernier passage
+        String remaining = TimeUtil.formatDuration(Math.max(0, auctionItem.getExpireTimestamp() - (System.currentTimeMillis() / 1000L)));
+        if (remaining.equals(menuContext.shownRemaining.put(slot, remaining))) {
+            return;
+        }
 
         ItemStack currentStackInSlot = inventory.getItem(slot);
         if (currentStackInSlot == null || currentStackInSlot.getType().isAir()) {
@@ -209,7 +219,7 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
         placeholders.put("{ListTime}", TimeUtil.formatDate(auctionItem.getListTimestamp()));
         placeholders.put("{ExpireTime}", TimeUtil.formatDate(auctionItem.getExpireTimestamp()));
-        placeholders.put("{RemainingTime}", TimeUtil.formatDuration(Math.max(0, auctionItem.getExpireTimestamp() - (System.currentTimeMillis() / 1000L))));
+        placeholders.put("{RemainingTime}", remaining);
         // Placeholders spécifiques aux enchères.
         placeholders.put("{StartingPrice}", PriceFormatterUtil.formatPrice(auctionItem.getStartingPrice()));
         placeholders.put("{Price}", PriceFormatterUtil.formatPrice(auctionItem.getCurrentBidOrStart()));

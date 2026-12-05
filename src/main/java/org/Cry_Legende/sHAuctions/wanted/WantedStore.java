@@ -16,43 +16,21 @@ import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * Table {@code wanted_requests} de la base SQLite de SHAuctions (même connexion que les autres DAO, jamais fermée),
- * ou {@code shauctions_wanted} de la base partagée en mode réseau. Appels sur le thread principal.
+ * Table {@code shauctions_wanted} de la base de l'HDV (MariaDB, créée avec les autres tables). Jamais appelée depuis le
+ * fil principal.
  */
 public final class WantedStore {
 
     private final SHAuctions plugin;
     private final DatabaseManager db;
-    // wanted_requests en SQLite, shauctions_wanted dans la base partagée du mode réseau
-    private final String table;
+    private final String table = SharedDatabase.WANTED;
 
     public WantedStore(SHAuctions plugin) {
         this.plugin = plugin;
         this.db = plugin.getDatabaseManager();
-        this.table = db.isShared() ? SharedDatabase.WANTED : "wanted_requests";
-        createTable();
     }
 
-    private void createTable() {
-        if (db.isShared()) {
-            return; // table créée avec les autres tables partagées
-        }
-        try (Statement st = db.getConnection().createStatement()) {
-            st.execute("CREATE TABLE IF NOT EXISTS wanted_requests ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "owner_uuid TEXT NOT NULL,"
-                + "owner_name TEXT NOT NULL,"
-                + "text TEXT NOT NULL,"
-                + "created_at INTEGER NOT NULL,"
-                + "expires_at INTEGER NOT NULL)");
-            st.execute("CREATE INDEX IF NOT EXISTS idx_wanted_expires ON wanted_requests(expires_at)");
-            st.execute("CREATE INDEX IF NOT EXISTS idx_wanted_owner ON wanted_requests(owner_uuid)");
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Impossible de créer la table wanted_requests", e);
-        }
-    }
-
-    /** Requête sur une connexion empruntée puis rendue (jamais fermée en SQLite, rendue au pool en MariaDB). */
+    /** Requête sur une connexion empruntée à la réserve puis rendue. */
     @FunctionalInterface
     private interface Query<T> {
         T run(Connection connection) throws SQLException;
@@ -101,22 +79,6 @@ public final class WantedStore {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Impossible de supprimer la recherche #" + id, e);
             return false;
-        }
-    }
-
-    public WantedRequest get(long id) {
-        try {
-            return with(c -> {
-                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + table + " WHERE id = ?")) {
-                    ps.setLong(1, id);
-                    try (ResultSet rs = ps.executeQuery()) {
-                        return rs.next() ? read(rs) : null;
-                    }
-                }
-            });
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, "Impossible de lire la recherche #" + id, e);
-            return null;
         }
     }
 

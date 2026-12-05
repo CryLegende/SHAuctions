@@ -40,22 +40,32 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 - **Annonces** : chaque nouvelle enchère (`server_auction_start`, cliquable : ouvre `/hdv encheres`) et chaque nouvelle vente (`server_sale_start`, cliquable : ouvre `/hdv`) sont annoncées à tout le serveur, objet survolable, son `son-annonce` si réglé ; le gagnant d'une enchère aussi (`server_auction_result`). En mode réseau, sur les autres serveurs aussi.
 - **Mode réseau** : seul le serveur où `actif` vaut `true` tient le planning et lance les annonces de ce type ; tous les affichent, prennent mises et achats, le serveur meneur règle les échéances.
 
+## Stockage et échanges
+
+- **Base MariaDB** (`base-de-donnees`, ou `reseau.base-de-donnees` en mode réseau) : tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises) et `shauctions_state`, créées au premier démarrage. Base injoignable au démarrage : l'HDV reste fermé sur ce serveur.
+- **Rien en base depuis le fil principal** : les annonces en cours sont gardées en mémoire, objets déjà lus (menus, dialogues, limites) ; l'historique, les invendus et les recherches sont lus juste avant d'ouvrir leur menu. Un achat, une mise, une annulation, une mise en vente, une récupération ou un règlement se déroule hors du fil principal ; seules ses étapes de jeu (argent, inventaire, messages, menus) repassent sur le fil principal. À l'arrêt, les opérations en cours vont au bout avant la fermeture de la base.
+- **Objets** : enregistrés au format de Paper (`ItemStack#serializeAsBytes`, mis à jour par le jeu d'une version à l'autre). Un objet encore à l'ancien format (flux d'objets Java de Bukkit) est converti au démarrage, vérifié à l'identique ; s'il ne peut pas l'être, il reste lisible tel quel.
+- **Ancienne base SQLite** (`database.filename`) : si elle est dans le dossier du plugin, elle est reprise une fois au démarrage, ids compris, chaque objet converti et chaque ligne relue avant de valider ; tout se fait dans une transaction, et en cas d'écart rien n'est écrit et le fichier reste tel quel. Une fois la reprise validée, le fichier est supprimé.
+- **Achat** : l'annonce est réservée en base avant tout mouvement d'argent (`UPDATE ... WHERE claim_token IS NULL`) ; un seul acheteur l'obtient, même si deux confirment au même instant. Puis l'acheteur paie, le vendeur est payé, et l'annonce est supprimée avec l'écriture de la vente dans une seule transaction. Un échec en route rend l'argent et libère la réservation ; un acheteur parti avant la livraison retrouve l'objet dans ses invendus.
+- **Mise** : l'argent est mis de côté, puis une transaction verrouille l'enchère (`SELECT ... FOR UPDATE`), revérifie toutes les règles (échéance, vendeur, meilleur enchérisseur, minimum, anti-snipe) et rend l'enchérisseur qu'elle remplace : c'est lui qui est remboursé, une fois. Chaque mise prise laisse une ligne dans `shauctions_bids`.
+- **Annulation et échéance** : transaction qui verrouille, supprime et range l'objet ; le remboursement et le paiement du vendeur se calculent sur la ligne verrouillée. La fin des annonces est surveillée chaque seconde, en mémoire, et réglée dès qu'elle tombe ; un passage complet (purge des vieux invendus comprise) a lieu au moins toutes les `tasks.expiration_check_interval_seconds`.
+- **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire ; un vendeur parti entre-temps garde son objet.
+- **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console pour une vérification à la main.
+
 ## Mode réseau (plusieurs Opale)
 
-Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), un seul hôtel des ventes sert tous les serveurs du réseau. Sans SHNetwork, rien ne change : base SQLite locale, mêmes commandes, mêmes messages.
+Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), un seul hôtel des ventes sert tous les serveurs du réseau, sur la base commune `reseau.base-de-donnees`. Sans SHNetwork, le plugin tourne seul sur `base-de-donnees`, avec les mêmes commandes et les mêmes messages.
 
-- **Stockage** : MariaDB (`reseau.base-de-donnees`), tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises) et `shauctions_state`. Le premier serveur démarré en mode réseau y reprend une fois sa base SQLite, ids compris ; chaque serveur renomme ensuite la sienne en `shauctions.db.avant-reseau`, pour qu'un retour sans SHNetwork ne fasse jamais réapparaître des annonces déjà vendues. Base injoignable : l'HDV se désactive sur ce serveur au lieu de retomber sur SQLite.
-- **Achat** : l'annonce est réservée en base avant tout mouvement d'argent (`UPDATE ... WHERE claim_token IS NULL`) ; un seul serveur l'obtient. Puis l'acheteur paie, le vendeur est payé, et l'annonce est supprimée avec l'écriture de la vente dans une seule transaction. Un échec en route rend l'argent et libère la réservation.
-- **Mise** : l'argent est mis de côté, puis une transaction verrouille l'enchère (`SELECT ... FOR UPDATE`), revérifie toutes les règles (échéance, vendeur, meilleur enchérisseur, minimum, anti-snipe) et rend l'enchérisseur qu'elle remplace : c'est lui qui est remboursé, une fois. Chaque mise prise laisse une ligne dans `shauctions_bids`.
-- **Annulation et échéance** : transaction qui verrouille, supprime et range l'objet ; le remboursement et le paiement du vendeur se calculent sur la ligne verrouillée. Les échéances et le nettoyage des invendus ne tournent que sur le serveur meneur (`leader` SHNetwork, tâche `shauctions-echeances`).
-- **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire.
+- **Une seule fois** : réservations, mises et règlements décident en base, comme sur un serveur seul ; c'est le serveur qui gagne la transaction qui agit.
 - **Joueur sur un autre serveur** : surenchère, vente, enchère remportée, remboursement et annulation staff lui sont annoncés par le bus (`reseau.canal`). Les annonces d'enchères et le rafraîchissement des menus ouverts passent par le même canal. Un objet gagné par un joueur connecté sur un autre serveur que le meneur va dans ses invendus (`/hdv expired`).
-- **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console du meneur pour une vérification à la main.
+- **Échéances** : réglées par un seul serveur, le meneur (`leader` SHNetwork, tâche `shauctions-echeances`).
+- **Ancienne base SQLite** : seul le premier serveur démarré la reprend ; celle des autres reste telle quelle.
 
 ## Dépendances
 
 - Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console), `SHNetwork` (mode réseau)
-- Bibliothèques chargées par Paper (`libraries:`) : HikariCP et le pilote MariaDB, utilisés seulement en mode réseau
+- Base MariaDB (section `base-de-donnees`)
+- Bibliothèques chargées par Paper (`libraries:`) : HikariCP et le pilote MariaDB
 
 ## Commandes
 
@@ -133,7 +143,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`. Les tests du planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, ventes tenues à l'écart des enchères, planning relu après redémarrage) tournent sans serveur. Les tests du mode réseau (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, importation) tournent sur une vraie base MariaDB jetable : `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD` ; sans elles ils sont ignorés.
+Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois, reprise de l'ancienne base). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
 
 ---
 

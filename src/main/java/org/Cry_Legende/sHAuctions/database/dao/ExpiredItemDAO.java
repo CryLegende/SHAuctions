@@ -52,6 +52,13 @@ public interface ExpiredItemDAO {
     boolean markAsClaimed(long id);
 
     /**
+     * Annule une récupération dont l'objet n'a pas pu être donné (joueur parti entre-temps).
+     *
+     * @return vrai si l'invendu est de nouveau à récupérer
+     */
+    boolean markAsUnclaimed(long id);
+
+    /**
      * Supprime les items expirés qui ont été réclamés ou qui sont plus anciens qu'un certain timestamp.
      * (Pour le nettoyage automatique de la base de données)
      *

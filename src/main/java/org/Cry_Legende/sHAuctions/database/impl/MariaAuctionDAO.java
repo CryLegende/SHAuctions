@@ -688,6 +688,28 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     // ------------------------------------------------------------------ lectures
 
+    /** Toutes les annonces visibles, échues comprises (pas encore réglées) : chargement du cache. */
+    public List<AuctionItem> loadVisible() throws SQLException {
+        List<AuctionItem> out = new ArrayList<>();
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM " + T + " WHERE " + VISIBLE);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                out.add(map(rs));
+            }
+        }
+        return out;
+    }
+
+    /** Une annonce visible, échue ou non, ou null si elle n'existe plus ou est réservée : mise à jour du cache. */
+    public AuctionItem loadVisible(long id) throws SQLException {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM " + T + " WHERE id = ? AND " + VISIBLE)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? map(rs) : null;
+            }
+        }
+    }
+
     private List<AuctionItem> page(String where, String orderBy, int page, int itemsPerPage) {
         if (page < 1) page = 1;
         String sql = "SELECT " + COLUMNS + " FROM " + T + " WHERE " + where + " AND " + VISIBLE + " AND expire_timestamp > ? " + orderBy + " LIMIT ? OFFSET ?";

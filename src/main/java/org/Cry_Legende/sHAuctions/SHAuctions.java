@@ -10,7 +10,7 @@ import org.Cry_Legende.sHAuctions.database.DatabaseManager;
 import org.Cry_Legende.sHAuctions.dialog.DialogListener;
 import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.economy.EconomyProvider;
-import org.Cry_Legende.sHAuctions.gui.AbstractMenu; // Import pour le cast
+import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
 import org.Cry_Legende.sHAuctions.listener.ChatInputListener;
 import org.Cry_Legende.sHAuctions.listener.InventoryClickListener;
@@ -21,18 +21,21 @@ import org.Cry_Legende.sHAuctions.manager.ChatInputManager;
 import org.Cry_Legende.sHAuctions.manager.PermissionManager;
 import org.Cry_Legende.sHAuctions.manager.SharedFlows;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
+import org.Cry_Legende.sHAuctions.network.LocalBus;
 import org.Cry_Legende.sHAuctions.network.NetBus;
 import org.Cry_Legende.sHAuctions.network.ShNetworkBus;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionManager;
 import org.Cry_Legende.sHAuctions.task.ExpirationTask;
 import org.Cry_Legende.sHAuctions.task.RealTimeLoreUpdateTask;
+import org.Cry_Legende.sHAuctions.util.Fils;
 import org.Cry_Legende.sHAuctions.util.SerializationUtil;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.InventoryHolder; // Pour la vérification générale
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -65,10 +68,20 @@ public class SHAuctions extends JavaPlugin {
     private SharedFlows sharedFlows;
     // Enchères du serveur (planning, lots, règlement)
     private ServerAuctionManager serverAuctions;
+    // Fil principal et fils des traitements de l'HDV (achats, mises, base)
+    private Fils fils;
 
     @Override
     public void onEnable() {
         instance = this;
+        // Premier chargement à chaud : Paper n'enregistre pas les permissions de plugin.yml, les joueurs seraient refusés
+        PluginManager permissions = getServer().getPluginManager();
+        for (Permission permission : getPluginMeta().getPermissions()) {
+            if (permissions.getPermission(permission.getName()) == null) {
+                permissions.addPermission(permission);
+            }
+        }
+        fils = new Fils(this);
         SerializationUtil.init(getLogger());
 
         if (!loadConfigurations()) {
@@ -91,10 +104,10 @@ public class SHAuctions extends JavaPlugin {
         }
 
         databaseManager = new DatabaseManager(this);
-        NetBus bus = null;
-        if (networkWanted()) {
-            // Sur le réseau, l'HDV ne retombe jamais sur la base SQLite locale : sur un serveur copié d'un autre, elle
-            // contient des annonces déjà vendues ailleurs.
+        NetBus bus;
+        boolean network = networkWanted();
+        String section = network ? "reseau.base-de-donnees." : "base-de-donnees.";
+        if (network) {
             try {
                 bus = ShNetworkBus.open();
             } catch (RuntimeException | LinkageError e) {
@@ -102,21 +115,27 @@ public class SHAuctions extends JavaPlugin {
                 getServer().getPluginManager().disablePlugin(this);
                 return;
             }
-            if (!databaseManager.initializeShared(
-                configManager.getString("reseau.base-de-donnees.url", ""),
-                configManager.getString("reseau.base-de-donnees.utilisateur", ""),
-                configManager.getString("reseau.base-de-donnees.mot-de-passe", ""),
-                Math.max(500, configManager.getInt("reseau.base-de-donnees.delai-ms", 3000)),
-                bus.serverName())) {
-                getLogger().severe("Base partagée du mode réseau indisponible : HDV désactivé sur ce serveur.");
-                getServer().getPluginManager().disablePlugin(this);
-                return;
-            }
-            getLogger().info("SHNetwork détecté : hôtel des ventes commun à tout le réseau (MariaDB).");
-        } else if (!databaseManager.initialize()) {
-            getLogger().severe("Critical error: Failed to initialize database. Disabling plugin.");
+        } else {
+            bus = new LocalBus();
+        }
+        String password = configManager.getString(section + "mot-de-passe", "");
+        if ("CHANGE_ME".equals(password)) {
+            getLogger().severe(section + "mot-de-passe n'est pas renseigné dans config.yml : HDV désactivé sur ce serveur.");
             getServer().getPluginManager().disablePlugin(this);
             return;
+        }
+        // Une seule fois, au démarrage : ensuite plus rien ne touche la base depuis le fil principal
+        if (!databaseManager.initialize(
+            configManager.getString(section + "url", ""),
+            configManager.getString(section + "utilisateur", ""),
+            password,
+            Math.max(500, configManager.getInt(section + "delai-ms", 3000)),
+            bus.serverName(), network)) {
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        if (network) {
+            getLogger().info("SHNetwork détecté : hôtel des ventes commun à tout le réseau (MariaDB).");
         }
 
         permissionManager = new PermissionManager(this);
@@ -125,11 +144,10 @@ public class SHAuctions extends JavaPlugin {
         auctionManager = new AuctionManager(this);
         wantedManager = new org.Cry_Legende.sHAuctions.wanted.WantedManager(this);
         serverAuctions = new ServerAuctionManager(this);
-        if (bus != null) {
-            sharedFlows = new SharedFlows(this, auctionManager, bus, databaseManager.getSharedAuctions(),
-                configManager.getString("reseau.canal", "shauctions"));
-            auctionManager.setShared(sharedFlows);
-        }
+        // Mêmes flux seul ou en réseau : c'est la base qui décide (seul, le bus est local)
+        sharedFlows = new SharedFlows(this, auctionManager, bus, databaseManager.getSharedAuctions(),
+            configManager.getString("reseau.canal", "shauctions"));
+        auctionManager.setShared(sharedFlows);
 
         try {
             if (getCommand("hdv") != null) {
@@ -157,9 +175,8 @@ public class SHAuctions extends JavaPlugin {
         registerDialogs(pm);
         menuRefreshListener = new MenuRefreshListener(this);
         pm.registerEvents(menuRefreshListener, this);
-        if (sharedFlows != null) {
-            sharedFlows.enable();
-        }
+        sharedFlows.enable();
+        fils.demarrer();
 
         scheduleExpirationTask();
         serverAuctions.enable();
@@ -179,10 +196,25 @@ public class SHAuctions extends JavaPlugin {
         if (blindness != null) {
             blindness.shutdown();
         }
-
         if (expirationTask != null) {
             expirationTask.cancel();
             expirationTask = null;
+        }
+        if (realTimeLoreUpdateTask != null && !realTimeLoreUpdateTask.isCancelled()) {
+            realTimeLoreUpdateTask.cancel();
+        }
+        if (guiManager != null) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder(false);
+                if (holder instanceof AbstractMenu openMenu && openMenu.getPluginReference() == this) {
+                    player.closeInventory();
+                }
+            }
+            guiManager.getOpenMenus().clear();
+        }
+        // Achats, mises, règlements en cours : ils vont au bout avant que la base ne ferme
+        if (fils != null) {
+            fils.arreter();
         }
         if (serverAuctions != null) {
             serverAuctions.disable();
@@ -191,51 +223,29 @@ public class SHAuctions extends JavaPlugin {
             sharedFlows.disable();
             sharedFlows = null;
         }
-        if (realTimeLoreUpdateTask != null && !realTimeLoreUpdateTask.isCancelled()) {
-            realTimeLoreUpdateTask.cancel();
-        }
-
         if (databaseManager != null) {
             databaseManager.close();
         }
-
-        if (guiManager != null) {
-            // Clôturer les inventaires ouverts par CE plugin
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder();
-                if (holder instanceof AbstractMenu) {
-                    AbstractMenu openMenu = (AbstractMenu) holder;
-                    // Vérifier si le menu appartient bien à cette instance du plugin
-                    // (AbstractMenu a un champ 'plugin' qui est l'instance de SHAuctions)
-                    if (openMenu.getPluginReference() == this) { // MODIFIÉ ICI
-                        player.closeInventory();
-                        getLogger().fine("Closed SHAuctions GUI for " + player.getName() + " during disable.");
-                    }
-                }
-            }
-            guiManager.getOpenMenus().clear();
-        }
-
         instance = null;
     }
 
     /**
-     * Lance (ou relance) la tâche des échéances avec l'intervalle courant de {@code tasks.expiration_check_interval_seconds}.
-     * Thread principal, comme l'achat et l'annulation : ces trois opérations ne peuvent plus s'entrelacer sur la même
-     * enchère (sinon item acheté ET renvoyé en invendus).
+     * Lance (ou relance) la tâche des échéances : chaque seconde, elle regarde en mémoire si une annonce est arrivée à sa
+     * fin (rien d'autre), et le règlement se fait hors du fil principal. Un passage complet (purge des vieux invendus
+     * compris) a lieu au moins toutes les {@code tasks.expiration_check_interval_seconds}.
      */
     private void scheduleExpirationTask() {
         if (expirationTask != null) {
             expirationTask.cancel();
             expirationTask = null;
         }
-        long intervalTicks = configManager.getLong("tasks.expiration_check_interval_seconds", 300) * 20L;
-        if (intervalTicks <= 0) {
-            getLogger().warning("Expiration check interval is zero or negative. ExpirationTask will not run.");
+        long interval = configManager.getLong("tasks.expiration_check_interval_seconds", 300);
+        if (interval <= 0) {
+            getLogger().warning("tasks.expiration_check_interval_seconds nul ou négatif : les échéances ne seront pas réglées.");
             return;
         }
-        expirationTask = new ExpirationTask(this);
-        expirationTask.runTaskTimer(this, 20L * 60, intervalTicks);
+        expirationTask = new ExpirationTask(this, interval);
+        expirationTask.runTaskTimer(this, 20L * 10, 20L);
     }
 
     /**
@@ -367,13 +377,18 @@ public class SHAuctions extends JavaPlugin {
         return serverAuctions;
     }
 
-    /** Mode réseau, ou null sur un serveur seul. */
+    /** Flux de l'HDV (achats, mises, annulations, échéances), seul ou en réseau. */
     public SharedFlows getSharedFlows() {
         return sharedFlows;
     }
 
     public MenuRefreshListener getMenuRefreshListener() {
         return menuRefreshListener;
+    }
+
+    /** Fil principal et fils des traitements de l'HDV. */
+    public Fils getFils() {
+        return fils;
     }
 
     public ChatInputManager getChatInputManager() {

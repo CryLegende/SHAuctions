@@ -225,11 +225,13 @@ public final class DialogBlindness implements Listener {
         }
     }
 
+    /** Sur le fil principal (relevé par SHAuctions : isPrimaryThread répond vrai sur les fils des mondes de DivineMC). */
     private void sync(Runnable task) {
-        if (plugin.getServer().isPrimaryThread()) {
+        org.Cry_Legende.sHAuctions.util.Fils fils = ((SHAuctions) plugin).getFils();
+        if (fils.surPrincipal()) {
             task.run();
-        } else if (plugin.isEnabled()) {
-            plugin.getServer().getScheduler().runTask(plugin, task);
+        } else {
+            fils.plusTard(task);
         }
     }
 

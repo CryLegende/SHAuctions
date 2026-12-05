@@ -26,8 +26,8 @@
 #  ----------------------------------------------------------------------------
 #   /shauctions reload           Recharge config.yml, messages.yml et les 8 menus/*.yml. Un fichier illisible
 #                                ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des
-#                                échéances. Les sections reseau, database et economy.use_vault demandent un
-#                                redémarrage. Les données (ventes, invendus, historique, recherches) ne sont
+#                                échéances. Les sections base-de-donnees, reseau, database et economy.use_vault
+#                                demandent un redémarrage. Les données (ventes, invendus, historique, recherches) ne sont
 #                                jamais touchées. (/hdv reload reste accepté.)
 #   /shauctions info <joueur>    Ventes, enchères, invendus et ventes terminées d'un joueur, avec ses limites
 #                                s'il est connecté.
@@ -90,7 +90,19 @@
 
 # Configuration principale de SHAuctions
 
-# Base de données SQLite (sera créée dans le dossier du plugin)
+# Base de l'HDV : MariaDB (tables shauctions_*, créées au premier démarrage). Annonces en cours gardées en mémoire, rien
+# n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé sur ce
+# serveur. Demande un redémarrage. En mode réseau, c'est reseau.base-de-donnees qui sert.
+base-de-donnees:
+  url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
+  utilisateur: Serveur
+  mot-de-passe: CHANGE_ME
+  # Délai maximal de connexion et de réponse de la base, en millisecondes
+  delai-ms: 3000
+
+# Ancienne base SQLite de l'HDV (dossier du plugin) : reprise une seule fois dans la base ci-dessus au démarrage, chaque
+# objet converti au format actuel et chaque ligne vérifiée, puis supprimée. En cas d'échec, rien n'est écrit et le fichier
+# reste tel quel.
 database:
   filename: shauctions.db
 
@@ -98,14 +110,14 @@ database:
 # invendus et recherches sont dans MariaDB ; un achat, une mise, une annulation ou une échéance n'est réglé que par
 # un seul serveur, et un joueur connecté sur un autre serveur reçoit quand même ses avis (surenchère, vente...).
 # Les échéances ne tournent que sur un serveur à la fois (le meneur).
-# Sans SHNetwork, cette section ne sert pas et la base SQLite ci-dessus reste utilisée.
+# Sans SHNetwork, cette section ne sert pas : l'HDV utilise base-de-donnees.
 reseau:
   actif: true
   # Canal du bus SHNetwork : avis aux joueurs, annonces d'enchères, rafraîchissement des menus ouverts
   canal: shauctions
-  # Base MariaDB commune (tables shauctions_*). Au premier démarrage en mode réseau, la base SQLite de ce serveur
-  # y est reprise une fois pour tout le réseau ; chaque serveur renomme ensuite la sienne en <fichier>.avant-reseau.
-  # Si cette base est injoignable, l'HDV se désactive sur ce serveur (jamais de retour à la base SQLite locale).
+  # Base MariaDB commune (tables shauctions_*). Au premier démarrage en mode réseau, l'ancienne base SQLite de ce serveur
+  # y est reprise une fois pour tout le réseau (le premier serveur qui démarre) ; celle des autres serveurs reste telle
+  # quelle. Si cette base est injoignable, l'HDV se désactive sur ce serveur.
   base-de-donnees:
     url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
     utilisateur: shauctions
@@ -385,7 +397,8 @@ formatting:
 
 # Tâches planifiées
 tasks:
-  # Intervalle de vérification des items expirés, en secondes.
+  # La fin des annonces est surveillée chaque seconde (en mémoire) et réglée dès qu'elle tombe ; un passage complet, avec
+  # la purge des vieux invendus, a lieu au moins à cet intervalle, en secondes.
   expiration_check_interval_seconds: 300 # 5 minutes
 
 # Options diverses

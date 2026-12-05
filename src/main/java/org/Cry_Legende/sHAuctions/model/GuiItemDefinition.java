@@ -85,4 +85,20 @@ public class GuiItemDefinition {
     // Potentiellement une méthode pour créer un ItemStack à partir de cette définition
     // (sera gérée par GUIManager ou une classe utilitaire pour items)
     // public ItemStack toItemStack() { ... }
+
+    // Dernier objet construit pour ce bouton et son texte : les menus le reposent tel quel (inventory.setItem copie l'objet)
+    private record Construit(String name, java.util.List<String> lore, org.bukkit.inventory.ItemStack item) {
+    }
+
+    private volatile Construit construit;
+
+    /** L'objet déjà construit pour ce texte, ou null. */
+    public org.bukkit.inventory.ItemStack built(String name, java.util.List<String> lore) {
+        Construit c = construit;
+        return c != null && java.util.Objects.equals(c.name(), name) && java.util.Objects.equals(c.lore(), lore) ? c.item() : null;
+    }
+
+    public void remember(String name, java.util.List<String> lore, org.bukkit.inventory.ItemStack item) {
+        construit = new Construit(name, lore == null ? null : java.util.List.copyOf(lore), item.clone());
+    }
 }

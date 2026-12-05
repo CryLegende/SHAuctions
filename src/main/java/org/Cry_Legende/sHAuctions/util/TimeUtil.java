@@ -1,10 +1,10 @@
 package org.Cry_Legende.sHAuctions.util;
 
-import org.Cry_Legende.sHAuctions.SHAuctions; // Pour accéder à ConfigManager si besoin pour les formats
+import org.Cry_Legende.sHAuctions.SHAuctions;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.concurrent.TimeUnit;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public class TimeUtil {
 
@@ -16,60 +16,66 @@ public class TimeUtil {
      * @return Une chaîne formatée de la durée.
      */
     public static String formatDuration(long totalSeconds) {
+        SHAuctions plugin = SHAuctions.getInstance();
+        if (plugin == null || plugin.getConfigManager() == null) {
+            return formatDuration(totalSeconds, "j", "h", "m", "s");
+        }
+        return formatDuration(totalSeconds,
+            plugin.getConfigManager().getString("time_remaining_format.days", "j"),
+            plugin.getConfigManager().getString("time_remaining_format.hours", "h"),
+            plugin.getConfigManager().getString("time_remaining_format.minutes", "m"),
+            plugin.getConfigManager().getString("time_remaining_format.seconds", "s"));
+    }
+
+    /** « 2j 3h 15m 30s », les unités nulles omises (« 1h 5m »), « 0s » pour zéro, « N/A » pour une durée négative. */
+    public static String formatDuration(long totalSeconds, String daySuffix, String hourSuffix, String minuteSuffix, String secondSuffix) {
         if (totalSeconds < 0) {
-            return "N/A"; // Ou une autre indication pour une durée invalide
+            return "N/A";
         }
-        if (totalSeconds == 0) {
-            return "0s"; // Ou "Maintenant", "Expiré" selon le contexte
-        }
-
-        long days = TimeUnit.SECONDS.toDays(totalSeconds);
-        totalSeconds -= TimeUnit.DAYS.toSeconds(days);
-        long hours = TimeUnit.SECONDS.toHours(totalSeconds);
-        totalSeconds -= TimeUnit.HOURS.toSeconds(hours);
-        long minutes = TimeUnit.SECONDS.toMinutes(totalSeconds);
-        totalSeconds -= TimeUnit.MINUTES.toSeconds(minutes);
-        long seconds = totalSeconds;
-
+        long days = totalSeconds / 86400;
+        long hours = totalSeconds % 86400 / 3600;
+        long minutes = totalSeconds % 3600 / 60;
+        long seconds = totalSeconds % 60;
         StringBuilder sb = new StringBuilder();
-        boolean hasContent = false;
-
-        // Récupérer les suffixes depuis la config (optionnel, sinon utiliser des valeurs fixes)
-        // Pour l'instant, utilisons des valeurs fixes pour la simplicité.
-        // On pourrait les rendre configurables plus tard.
-        String daySuffix = SHAuctions.getInstance().getConfigManager().getString("time_remaining_format.days", "j");
-        String hourSuffix = SHAuctions.getInstance().getConfigManager().getString("time_remaining_format.hours", "h");
-        String minuteSuffix = SHAuctions.getInstance().getConfigManager().getString("time_remaining_format.minutes", "m");
-        String secondSuffix = SHAuctions.getInstance().getConfigManager().getString("time_remaining_format.seconds", "s");
-
-
         if (days > 0) {
             sb.append(days).append(daySuffix);
-            hasContent = true;
         }
         if (hours > 0) {
-            if (hasContent) sb.append(" ");
-            sb.append(hours).append(hourSuffix);
-            hasContent = true;
+            sb.append(sb.isEmpty() ? "" : " ").append(hours).append(hourSuffix);
         }
         if (minutes > 0) {
-            if (hasContent) sb.append(" ");
-            sb.append(minutes).append(minuteSuffix);
-            hasContent = true;
+            sb.append(sb.isEmpty() ? "" : " ").append(minutes).append(minuteSuffix);
         }
-        // Toujours afficher les secondes si c'est la seule unité restante ou si le total est < 1 minute
-        if (seconds > 0 || !hasContent) {
-            if (hasContent) sb.append(" ");
-            sb.append(seconds).append(secondSuffix);
+        if (seconds > 0 || sb.isEmpty()) {
+            sb.append(sb.isEmpty() ? "" : " ").append(seconds).append(secondSuffix);
         }
-
-        // Si la chaîne est vide (ce qui ne devrait pas arriver avec la logique ci-dessus pour 0s), retourner "0s"
-        if (sb.length() == 0 && totalSeconds == 0) { // totalSeconds est 0 ici à cause des soustractions successives
-            return "0" + secondSuffix;
-        }
-
-
         return sb.toString();
+    }
+
+    // Formateur de date de config.yml (date_format), refait seulement quand le motif change ; sûr entre fils
+    private record DateFormat(String pattern, DateTimeFormatter formatter) {
+    }
+
+    private static volatile DateFormat dateFormat;
+
+    private static DateTimeFormatter dateFormatter() {
+        SHAuctions plugin = SHAuctions.getInstance();
+        String pattern = plugin == null ? "dd/MM/yyyy HH:mm:ss" : plugin.getConfigManager().getString("date_format", "dd/MM/yyyy HH:mm:ss");
+        DateFormat current = dateFormat;
+        if (current != null && current.pattern().equals(pattern)) {
+            return current.formatter();
+        }
+        DateTimeFormatter formatter;
+        try {
+            formatter = DateTimeFormatter.ofPattern(pattern).withZone(ZoneId.systemDefault());
+        } catch (IllegalArgumentException e) {
+            if (plugin != null) {
+                plugin.getLogger().warning("Invalid date_format pattern in config.yml: " + e.getMessage());
+            }
+            formatter = DateTimeFormatter.ofPattern("dd/MM/yy HH:mm").withZone(ZoneId.systemDefault());
+        }
+        dateFormat = new DateFormat(pattern, formatter);
+        return formatter;
     }
 
     /**
@@ -81,20 +87,10 @@ public class TimeUtil {
      */
     public static String formatDate(long unixTimestampSecondes) {
         if (unixTimestampSecondes <= 0) {
-            return "Date invalide";
+            SHAuctions plugin = SHAuctions.getInstance();
+            return plugin == null ? "-" : plugin.getMessageManager().getMessage("date-invalide", false);
         }
-        try {
-            String dateFormatPattern = SHAuctions.getInstance().getConfigManager().getString("date_format", "dd/MM/yyyy HH:mm:ss");
-            SimpleDateFormat sdf = new SimpleDateFormat(dateFormatPattern);
-            Date date = new Date(unixTimestampSecondes * 1000L); // SimpleDateFormat attend des millisecondes
-            return sdf.format(date);
-        } catch (IllegalArgumentException e) {
-            SHAuctions.getInstance().getLogger().warning("Invalid date_format pattern in config.yml: " + e.getMessage());
-            // Fallback to a default format
-            SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yy HH:mm");
-            Date date = new Date(unixTimestampSecondes * 1000L);
-            return sdf.format(date);
-        }
+        return dateFormatter().format(Instant.ofEpochSecond(unixTimestampSecondes));
     }
 
     /**

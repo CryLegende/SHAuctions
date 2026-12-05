@@ -22,7 +22,7 @@ import java.util.logging.Level;
 public class GUIManager {
 
     private final SHAuctions plugin;
-    private final Map<UUID, AbstractMenu> openMenus = new HashMap<>();
+    private final Map<UUID, AbstractMenu> openMenus = new java.util.concurrent.ConcurrentHashMap<>();
 
     public GUIManager(SHAuctions plugin) {
         this.plugin = plugin;

@@ -9,50 +9,42 @@ import java.util.logging.Level;
 
 public class PriceFormatterUtil {
 
-    private static DecimalFormat priceFormatter = null;
-    private static String lastFormatPattern = "";
+    // Un format par fil (DecimalFormat n'est pas sûr entre fils), refait quand formatting.price_format change
+    private static final ThreadLocal<Formatter> FORMATTER = new ThreadLocal<>();
 
-    private static void initializeFormatter() {
-        if (SHAuctions.getInstance() == null || SHAuctions.getInstance().getConfigManager() == null) {
-            // Ne peut pas initialiser si le plugin n'est pas prêt, utiliser un formateur par défaut très basique
-            if (priceFormatter == null) { // Initialiser une seule fois au cas où
-                priceFormatter = (DecimalFormat) NumberFormat.getNumberInstance(Locale.US);
-                priceFormatter.applyPattern("#,##0.00"); // Un défaut sûr
-                if (SHAuctions.getInstance() != null)
-                    SHAuctions.getInstance().getLogger().warning("PriceFormatterUtil: Plugin or ConfigManager not ready during init, using basic default.");
-            }
-            return;
-        }
+    private record Formatter(String pattern, DecimalFormat format) {
+    }
 
-        String currentPattern = SHAuctions.getInstance().getConfigManager().getString("formatting.price_format", "#,##0.00");
-        if (priceFormatter == null || !lastFormatPattern.equals(currentPattern)) {
-            try {
-                NumberFormat nf = NumberFormat.getNumberInstance(Locale.US); // Forcer le point décimal
-                priceFormatter = (DecimalFormat) nf;
-                priceFormatter.applyPattern(currentPattern);
-                lastFormatPattern = currentPattern;
-                SHAuctions.getInstance().getLogger().fine("PriceFormatter initialized with pattern: " + currentPattern);
-            } catch (IllegalArgumentException e) {
-                SHAuctions.getInstance().getLogger().log(Level.WARNING, "Invalid price_format pattern in config.yml: '" + currentPattern + "'. Using default #,##0.00.", e);
-                NumberFormat nfFallback = NumberFormat.getNumberInstance(Locale.US);
-                priceFormatter = (DecimalFormat) nfFallback;
-                priceFormatter.applyPattern("#,##0.00");
-                lastFormatPattern = "#,##0.00";
-            }
+    private static DecimalFormat formatter() {
+        String pattern = "#,##0.00";
+        SHAuctions plugin = SHAuctions.getInstance();
+        if (plugin != null && plugin.getConfigManager() != null) {
+            pattern = plugin.getConfigManager().getString("formatting.price_format", "#,##0.00");
         }
+        Formatter current = FORMATTER.get();
+        if (current != null && current.pattern().equals(pattern)) {
+            return current.format();
+        }
+        DecimalFormat format = (DecimalFormat) NumberFormat.getNumberInstance(Locale.US); // point décimal forcé
+        try {
+            format.applyPattern(pattern);
+        } catch (IllegalArgumentException e) {
+            if (plugin != null) {
+                plugin.getLogger().log(Level.WARNING, "Invalid price_format pattern in config.yml: '" + pattern + "'. Using default #,##0.00.", e);
+            }
+            format.applyPattern("#,##0.00");
+        }
+        FORMATTER.set(new Formatter(pattern, format));
+        return format;
     }
 
     public static String formatPrice(double price) {
-        initializeFormatter(); // S'assure que le formateur est à jour
-        if (priceFormatter == null) { // Double vérification si l'initialisation a échoué silencieusement
-            return String.valueOf(price); // Fallback très basique
-        }
-        String base = priceFormatter.format(price);
-
+        String base = formatter().format(price);
         // Pour les gros prix, ajouter une forme abrégée entre parenthèses (ex: "1,000,000,000 (1 Md)").
-        if (SHAuctions.getInstance() != null && SHAuctions.getInstance().getConfigManager() != null) {
-            boolean enabled = SHAuctions.getInstance().getConfigManager().getBoolean("formatting.abbreviate_large_prices", true);
-            double threshold = SHAuctions.getInstance().getConfigManager().getDouble("formatting.abbreviate_threshold", 1_000_000d);
+        SHAuctions plugin = SHAuctions.getInstance();
+        if (plugin != null && plugin.getConfigManager() != null) {
+            boolean enabled = plugin.getConfigManager().getBoolean("formatting.abbreviate_large_prices", true);
+            double threshold = plugin.getConfigManager().getDouble("formatting.abbreviate_threshold", 1_000_000d);
             if (enabled && Math.abs(price) >= threshold) {
                 return base + " (" + abbreviate(price) + ")";
             }
@@ -60,9 +52,6 @@ public class PriceFormatterUtil {
         return base;
     }
 
-    /**
-     * Abrège un montant : milliers (k), millions (M), milliards (Md).
-     */
     public static String abbreviate(double amount) {
         double abs = Math.abs(amount);
         String suffix;

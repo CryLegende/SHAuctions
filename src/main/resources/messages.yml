@@ -303,3 +303,26 @@ server_launch_unknown_lot: '&7&l« &c&lSH &8&l» &7Lot &c%lot% &7inconnu. Lots :
 server_launch_done: '&7&l« &a&lSH &8&l» &7Lancée : %kind% &7du lot &a%lot% &7pendant &a%duration%&7.'
 server_skip_done: '&7&l« &a&lSH &8&l» &7Retirée du planning : %kind% &7du &a%date%&7.'
 server_skip_none: '&7&l« &e&lSH &8&l» &7Plus rien de prévu au planning d''ici la fin de la semaine.'
+
+# --- Textes repris dans d'autres messages ou dans les menus ---
+# Détail donné dans generic_error_occurred (%error_details%)
+erreurs-detail:
+  objet-illisible: 'objet illisible'
+  base: 'base de données indisponible'
+  retrait: 'argent non retiré'
+  versement: 'vendeur non payé, vous êtes remboursé'
+  retrait-inventaire: 'l''objet n''est plus en entier dans votre inventaire'
+  enregistrement: 'annonce non enregistrée, l''objet vous est rendu'
+  console: 'voir la console'
+  # Raison d'une annulation staff laissée vide (logs et messages)
+  sans-raison: 'N/A'
+# Nom d'un objet sans nom ni matériau connu
+objet-inconnu: 'Objet Inconnu'
+# Date impossible à afficher
+date-invalide: 'Date invalide'
+# Menu Historique : {HistoryScope}, {SaleType} et nom d'un objet illisible
+historique-portee-globale: 'Global'
+historique-portee-personnelle: 'Personnel'
+historique-type-enchere: 'Enchère'
+historique-type-vente: 'Vente directe'
+historique-objet-vendu: 'Item Vendu'

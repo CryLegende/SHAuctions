@@ -101,7 +101,7 @@ public class AdminCommand implements TabExecutor {
         }
         DatabaseManager database = plugin.getDatabaseManager();
         if (database == null || database.getAuctionDAO() == null) {
-            messages.sendMessage(sender, "generic_error_occurred", Map.of("error_details", "base indisponible"));
+            messages.sendMessage(sender, "generic_error_occurred", Map.of("error_details", messages.getMessage("erreurs-detail.base", false)));
             return;
         }
 
@@ -117,7 +117,7 @@ public class AdminCommand implements TabExecutor {
         final String finalBidsLimit = bidsLimit;
         final String shown = name;
 
-        // Accès base hors du thread principal (SQLite, ou MariaDB partagée en mode réseau)
+        // Accès base hors du fil principal
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
                 int sales = database.getAuctionDAO().countSaleAuctionsBySeller(uuid);
@@ -134,7 +134,7 @@ public class AdminCommand implements TabExecutor {
             } catch (Exception e) {
                 plugin.getLogger().log(Level.SEVERE, "Error reading auction data of " + shown + " for /shauctions info:", e);
                 Bukkit.getScheduler().runTask(plugin, () ->
-                    messages.sendMessage(sender, "generic_error_occurred", Map.of("error_details", "voir la console")));
+                    messages.sendMessage(sender, "generic_error_occurred", Map.of("error_details", messages.getMessage("erreurs-detail.console", false))));
             }
         });
     }

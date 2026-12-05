@@ -249,12 +249,8 @@ public final class DialogManager {
         return map;
     }
 
-    private static String itemName(ItemStack stack) {
-        if (stack == null) {
-            return "Objet Inconnu";
-        }
-        String name = ItemUtil.getItemName(stack);
-        return name != null && !name.isEmpty() ? name : ItemUtil.getMaterialNameFallback(stack.getType());
+    private String itemName(ItemStack stack) {
+        return plugin.getAuctionManager().getItemNameForMessage(stack);
     }
 
     /** Texte de messages.yml (codes &amp; et &amp;#RRGGBB) dont les %variables% sont remplacées par des composants. */
@@ -496,11 +492,12 @@ public final class DialogManager {
         }
     }
 
+    /** Sur le fil principal : tout de suite si on y est déjà, sinon au tick suivant. */
     private void sync(Runnable task) {
-        if (Bukkit.isPrimaryThread()) {
+        if (plugin.getFils().surPrincipal()) {
             task.run();
-        } else if (plugin.isEnabled()) {
-            Bukkit.getScheduler().runTask(plugin, task);
+        } else {
+            plugin.getFils().plusTard(task);
         }
     }
 }

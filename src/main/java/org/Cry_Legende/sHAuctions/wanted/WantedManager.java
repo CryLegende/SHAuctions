@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.Cry_Legende.sHAuctions.util.Fils;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 
@@ -61,10 +62,12 @@ public final class WantedManager {
     public WantedManager(SHAuctions plugin) {
         this.plugin = plugin;
         this.store = new WantedStore(plugin);
-        int purged = store.purgeExpired(now());
-        if (purged > 0) {
-            plugin.getLogger().info("[Recherches] " + purged + " recherche(s) expirée(s) supprimée(s).");
-        }
+        plugin.getFils().flux(() -> {
+            int purged = store.purgeExpired(now());
+            if (purged > 0) {
+                plugin.getLogger().info("[Recherches] " + purged + " recherche(s) expirée(s) supprimée(s).");
+            }
+        });
     }
 
     private static long now() {
@@ -91,9 +94,6 @@ public final class WantedManager {
         return store.listActiveByOwner(owner, now());
     }
 
-    public WantedRequest get(long id) {
-        return store.get(id);
-    }
 
     public boolean isStaff(Player player) {
         return player.hasPermission("shauctions.recherches.admin");
@@ -141,77 +141,105 @@ public final class WantedManager {
         messages().sendMessage(player, key, placeholders);
     }
 
-    /** Publie une recherche ; renvoie true si elle a été enregistrée (sinon le joueur a reçu la raison). */
-    public boolean create(Player player, String raw) {
+    /**
+     * Publie une recherche (fil principal) : texte vérifié ici, limite et enregistrement en base hors du fil principal.
+     * {@code published} est lancé sur le fil principal une fois la recherche enregistrée (sinon le joueur a reçu la raison).
+     */
+    public void create(Player player, String raw, Runnable published) {
         if (!isEnabled()) {
             send(player, "recherche_desactivee", Map.of());
-            return false;
+            return;
         }
         String text = sanitize(raw);
         int min = config().getInt("recherches.longueur-min", 3);
         int max = Math.min(256, config().getInt("recherches.longueur-max", 80));
         if (text.length() < min) {
             send(player, "recherche_trop_courte", Map.of("min", String.valueOf(min)));
-            return false;
+            return;
         }
         if (text.length() > max) {
             send(player, "recherche_trop_longue", Map.of("max", String.valueOf(max)));
-            return false;
+            return;
         }
         if (!allowedChars(text)) {
             send(player, "recherche_texte_invalide", Map.of());
-            return false;
+            return;
         }
         if (bannedWord(text) != null) {
             send(player, "recherche_mot_interdit", Map.of());
-            return false;
+            return;
         }
         UUID uuid = player.getUniqueId();
-        long now = now();
         int limit = maxFor(player);
-        if (store.countActive(uuid, now) >= limit) {
-            send(player, "recherche_limite_atteinte", Map.of("max", String.valueOf(limit)));
-            return false;
-        }
+        boolean staff = isStaff(player);
         long cooldown = config().getLong("recherches.delai-secondes", 30);
-        Long last = lastCreate.get(uuid);
-        if (plugin.getDatabaseManager().isShared() && !isStaff(player)) {
-            // Mode réseau : une publication faite sur un autre serveur compte aussi
-            long elsewhere = store.lastCreated(uuid);
-            if (elsewhere > 0 && (last == null || elsewhere > last)) {
-                last = elsewhere;
-            }
-        }
-        if (last != null && now - last < cooldown && !isStaff(player)) {
-            send(player, "recherche_attendre", Map.of("secondes", String.valueOf(cooldown - (now - last))));
-            return false;
-        }
         long hours = Math.max(1, config().getLong("recherches.duree-heures", 72));
-        long id = store.insert(uuid, player.getName(), text, now, now + hours * 3600L);
-        if (id < 0) {
-            send(player, "recherche_erreur", Map.of());
-            return false;
-        }
-        lastCreate.put(uuid, now);
-        plugin.getLogger().info("[Recherches] " + player.getName() + " a publié #" + id + " : " + text);
-        send(player, "recherche_publiee", Map.of("duree", TimeUtil.formatDuration(hours * 3600L)));
-        return true;
+        boolean network = plugin.getDatabaseManager().isShared();
+        Fils fils = plugin.getFils();
+        fils.flux(() -> {
+            long now = now();
+            if (store.countActive(uuid, now) >= limit) {
+                fils.principal(() -> send(player, "recherche_limite_atteinte", Map.of("max", String.valueOf(limit))));
+                return;
+            }
+            Long last = lastCreate.get(uuid);
+            if (network && !staff) {
+                // Mode réseau : une publication faite sur un autre serveur compte aussi
+                long elsewhere = store.lastCreated(uuid);
+                if (elsewhere > 0 && (last == null || elsewhere > last)) {
+                    last = elsewhere;
+                }
+            }
+            if (last != null && now - last < cooldown && !staff) {
+                long wait = cooldown - (now - last);
+                fils.principal(() -> send(player, "recherche_attendre", Map.of("secondes", String.valueOf(wait))));
+                return;
+            }
+            long id = store.insert(uuid, player.getName(), text, now, now + hours * 3600L);
+            if (id >= 0) {
+                lastCreate.put(uuid, now);
+                plugin.getLogger().info("[Recherches] " + player.getName() + " a publié #" + id + " : " + text);
+            }
+            fils.principal(() -> {
+                if (id < 0) {
+                    send(player, "recherche_erreur", Map.of());
+                    return;
+                }
+                send(player, "recherche_publiee", Map.of("duree", TimeUtil.formatDuration(hours * 3600L)));
+                if (published != null && player.isOnline()) {
+                    published.run();
+                }
+            });
+        });
     }
 
-    /** Supprime une recherche du joueur (ou n'importe laquelle pour le staff). */
-    public boolean delete(Player player, WantedRequest request) {
+    /**
+     * Supprime une recherche du joueur, ou n'importe laquelle pour le staff (fil principal ; base hors du fil principal).
+     * {@code deleted} est lancé sur le fil principal une fois la recherche supprimée.
+     */
+    public void delete(Player player, WantedRequest request, Runnable deleted) {
         if (!request.isOwnedBy(player.getUniqueId()) && !isStaff(player)) {
             send(player, "recherche_pas_la_votre", Map.of());
-            return false;
+            return;
         }
-        if (!store.delete(request.id())) {
-            send(player, "recherche_introuvable", Map.of());
-            return false;
-        }
-        plugin.getLogger().info("[Recherches] " + player.getName() + " a supprimé #" + request.id()
-            + " (" + request.ownerName() + ") : " + request.text());
-        send(player, "recherche_supprimee", Map.of());
-        return true;
+        Fils fils = plugin.getFils();
+        fils.flux(() -> {
+            boolean done = store.delete(request.id());
+            if (done) {
+                plugin.getLogger().info("[Recherches] " + player.getName() + " a supprimé #" + request.id()
+                    + " (" + request.ownerName() + ") : " + request.text());
+            }
+            fils.principal(() -> {
+                if (!done) {
+                    send(player, "recherche_introuvable", Map.of());
+                    return;
+                }
+                send(player, "recherche_supprimee", Map.of());
+                if (deleted != null && player.isOnline()) {
+                    deleted.run();
+                }
+            });
+        });
     }
 
     /** Message cliquable pour écrire à l'auteur (/mail fonctionne même hors ligne). */
@@ -299,17 +327,15 @@ public final class WantedManager {
             // le client a refermé le dialogue au clic : la vue est rendue au joueur
             plugin.getBlindness().close(player);
             if ("ok".equals(parts[2])) {
-                if (create(player, text)) {
-                    plugin.getGuiManager().openWantedMenu(player, 1);
-                }
+                create(player, text, () -> plugin.getGuiManager().openWantedMenu(player, 1));
             } else {
                 send(player, "chat_input_cancelled", Map.of());
             }
         };
-        if (Bukkit.isPrimaryThread()) {
+        if (plugin.getFils().surPrincipal()) {
             task.run();
-        } else if (plugin.isEnabled()) {
-            Bukkit.getScheduler().runTask(plugin, task);
+        } else {
+            plugin.getFils().plusTard(task);
         }
     }
 

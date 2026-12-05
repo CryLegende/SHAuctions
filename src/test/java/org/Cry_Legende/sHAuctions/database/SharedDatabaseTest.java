@@ -39,9 +39,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Règles « une seule fois » du mode réseau, sur un vrai MariaDB et avec de vraies courses entre fils (chaque fil
- * joue le rôle d'un serveur). Ignoré sans SHAU_TEST_URL (base jetable : les tables shauctions_* y sont recréées),
- * SHAU_TEST_USER et SHAU_TEST_PASSWORD.
+ * Règles « une seule fois » de l'HDV (achat, mise, annulation, règlement, récupération), avec de vraies courses entre fils
+ * (chaque fil joue le rôle d'un joueur ou d'un serveur). Par défaut sur H2 en mode MariaDB ; sur un vrai MariaDB avec
+ * SHAU_TEST_URL (base jetable : les tables shauctions_* y sont recréées), SHAU_TEST_USER et SHAU_TEST_PASSWORD.
  */
 class SharedDatabaseTest {
 
@@ -51,11 +51,15 @@ class SharedDatabaseTest {
 
     private SharedDatabase db;
     private MariaAuctionDAO auctions;
+    private boolean mariadb;
 
     @BeforeEach
     void setUp() throws Exception {
         String url = System.getenv("SHAU_TEST_URL");
-        Assumptions.assumeTrue(url != null, "SHAU_TEST_URL absent : test MariaDB ignoré");
+        mariadb = url != null;
+        if (url == null) {
+            url = "jdbc:h2:mem:shau" + UUID.randomUUID().toString().replace("-", "") + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+        }
         db = new SharedDatabase(LOG, url, System.getenv("SHAU_TEST_USER"), System.getenv("SHAU_TEST_PASSWORD"), 5000);
         try (Connection c = db.getConnection(); Statement st = c.createStatement()) {
             for (String table : TABLES) {
@@ -345,12 +349,17 @@ class SharedDatabaseTest {
             st.execute("INSERT INTO sold_items VALUES (6, 70, '" + u + "', 'V', '" + u + "', 'A', 'Objet', 'OBJ', 3, 1)");
             st.execute("INSERT INTO expired_items VALUES (9, 71, '" + u + "', 'V', 'OBJ', 1, 1)");
         }
-        assertEquals(3, db.importSqliteOnce(file, "poc1"), "le doublon de vente est écarté");
-        assertEquals(-1, db.importSqliteOnce(file, "poc2"), "jamais deux fois");
+        SharedDatabase.ImportReport report = db.importSqliteOnce(file, "poc1");
+        assertNotNull(report);
+        assertEquals(3, report.rows(), "le doublon de vente est écarté");
+        assertEquals(1, report.sold());
+        assertNull(db.importSqliteOnce(file, "poc2"), "jamais deux fois");
         AuctionItem imported = auctions.getAuctionById(77);
         assertNotNull(imported, "ids gardés");
         assertEquals("SALE", imported.getType());
         assertEquals(10.5, imported.getPrice(), 0.001);
+        Assumptions.assumeTrue(mariadb, "numérotation AUTO_INCREMENT : vérifiée sur MariaDB seulement");
+        db.raiseAuctionIdsAboveHistory(0);
         long next = insert("SALE", 1, now() + 60);
         assertTrue(next > 77, "la numérotation reprend après les ids importés");
     }

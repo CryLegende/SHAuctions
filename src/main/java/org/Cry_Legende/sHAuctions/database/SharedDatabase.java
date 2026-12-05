@@ -39,10 +39,13 @@ public final class SharedDatabase {
         hikari.setJdbcUrl(url);
         hikari.setUsername(user);
         hikari.setPassword(password);
-        hikari.setDriverClassName("org.mariadb.jdbc.Driver");
+        // Le pilote vient de libraries: (plugin.yml) : jamais celui d'un autre plugin
+        if (url.startsWith("jdbc:mariadb:")) {
+            hikari.setDriverClassName("org.mariadb.jdbc.Driver");
+        }
         hikari.addDataSourceProperty("connectTimeout", String.valueOf(timeoutMs));
         hikari.addDataSourceProperty("socketTimeout", String.valueOf(timeoutMs));
-        hikari.setMaximumPoolSize(4);
+        hikari.setMaximumPoolSize(6);
         hikari.setMinimumIdle(1);
         hikari.setConnectionTimeout(timeoutMs);
         hikari.setKeepaliveTime(60_000);
@@ -77,9 +80,9 @@ public final class SharedDatabase {
                 + "claimed_by VARCHAR(32) NULL,"
                 + "claimed_at BIGINT NULL,"
                 + "PRIMARY KEY (id),"
-                + "KEY idx_type_expire (type, expire_timestamp),"
-                + "KEY idx_seller (seller_uuid),"
-                + "KEY idx_claim (claim_token)"
+                + "KEY idx_auctions_type_expire (type, expire_timestamp),"
+                + "KEY idx_auctions_seller (seller_uuid),"
+                + "KEY idx_auctions_claim (claim_token)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             // Une annonce n'est vendue qu'une fois : la clé unique sur original_auction_id le garantit aussi en base.
             creer(c, st, "CREATE TABLE IF NOT EXISTS " + SOLD + " ("
@@ -96,10 +99,11 @@ public final class SharedDatabase {
                 + "type VARCHAR(8) NOT NULL DEFAULT 'SALE',"
                 + "seller_notified TINYINT NOT NULL DEFAULT 1,"
                 + "PRIMARY KEY (id),"
-                + "UNIQUE KEY uq_original (original_auction_id),"
-                + "KEY idx_seller (seller_uuid, sold_timestamp),"
-                + "KEY idx_buyer (buyer_uuid),"
-                + "KEY idx_notified (seller_uuid, seller_notified)"
+                + "UNIQUE KEY uq_sold_original (original_auction_id),"
+                + "KEY idx_sold_seller (seller_uuid, sold_timestamp),"
+                + "KEY idx_sold_time (sold_timestamp),"
+                + "KEY idx_sold_buyer (buyer_uuid),"
+                + "KEY idx_sold_notified (seller_uuid, seller_notified)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             creer(c, st, "CREATE TABLE IF NOT EXISTS " + EXPIRED + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
@@ -111,8 +115,8 @@ public final class SharedDatabase {
                 + "claimed TINYINT NOT NULL DEFAULT 0,"
                 + "cancel_reason TEXT NULL,"
                 + "PRIMARY KEY (id),"
-                + "UNIQUE KEY uq_original (original_auction_id),"
-                + "KEY idx_owner (owner_uuid, claimed)"
+                + "UNIQUE KEY uq_expired_original (original_auction_id),"
+                + "KEY idx_expired_owner (owner_uuid, claimed)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             creer(c, st, "CREATE TABLE IF NOT EXISTS " + WANTED + " ("
                 + "id BIGINT NOT NULL AUTO_INCREMENT,"
@@ -122,8 +126,8 @@ public final class SharedDatabase {
                 + "created_at BIGINT NOT NULL,"
                 + "expires_at BIGINT NOT NULL,"
                 + "PRIMARY KEY (id),"
-                + "KEY idx_expires (expires_at),"
-                + "KEY idx_owner (owner_uuid)"
+                + "KEY idx_wanted_expires (expires_at),"
+                + "KEY idx_wanted_owner (owner_uuid)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             // Journal des mises acceptées : chaque mise payée y laisse une ligne écrite dans la même transaction que
             // l'enchère, ce qui permet de savoir à coup sûr si une mise a été prise quand la base n'a pas répondu.
@@ -139,8 +143,8 @@ public final class SharedDatabase {
                 + "server VARCHAR(32) NOT NULL,"
                 + "placed_at BIGINT NOT NULL,"
                 + "PRIMARY KEY (id),"
-                + "UNIQUE KEY uq_token (token),"
-                + "KEY idx_auction (auction_id)"
+                + "UNIQUE KEY uq_bids_token (token),"
+                + "KEY idx_bids_auction (auction_id)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
             creer(c, st, "CREATE TABLE IF NOT EXISTS " + STATE + " ("
                 + "k VARCHAR(64) NOT NULL,"
@@ -211,14 +215,24 @@ public final class SharedDatabase {
         return out;
     }
 
+    /** Bilan d'une reprise de l'ancienne base SQLite. */
+    public record ImportReport(int auctions, int sold, int expired, int wanted, int converted, int keptLegacy, long auctionSequence) {
+        public int rows() {
+            return auctions + sold + expired + wanted;
+        }
+    }
+
     /**
-     * Reprend une seule fois, pour tout le réseau, la base SQLite de ce serveur (annonces, ventes, invendus,
-     * recherches), en gardant les identifiants. Le premier serveur qui démarre en mode réseau pose le drapeau
-     * {@code import_sqlite} dans la même transaction que la copie : les suivants n'importent rien.
+     * Reprend une seule fois l'ancienne base SQLite de l'HDV (annonces, ventes, invendus, recherches) en gardant les
+     * identifiants. Chaque objet est converti au format actuel et vérifié ; un objet que la conversion ne rend pas à
+     * l'identique garde son ancien enregistrement (toujours lisible). Avant de valider, chaque ligne copiée est relue et
+     * comparée à l'originale. Tout se fait dans une transaction : au moindre écart, rien n'est écrit, et le fichier SQLite
+     * n'est jamais modifié. Le drapeau {@code import_sqlite} est posé dans la même transaction : en mode réseau, seul le
+     * premier serveur importe.
      *
-     * @return nombre de lignes copiées, ou -1 si l'importation avait déjà été faite
+     * @return le bilan, ou null si l'importation avait déjà été faite
      */
-    public int importSqliteOnce(File sqliteFile, String serverName) throws SQLException {
+    public ImportReport importSqliteOnce(File sqliteFile, String serverName) throws SQLException {
         try (Connection c = getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -226,20 +240,34 @@ public final class SharedDatabase {
                     ps.setString(1, serverName + " " + System.currentTimeMillis());
                     if (ps.executeUpdate() == 0) {
                         c.rollback();
-                        return -1;
+                        return null;
                     }
                 }
-                int copied = 0;
-                if (sqliteFile.isFile()) {
-                    try (Connection lite = DriverManager.getConnection("jdbc:sqlite:" + sqliteFile.getAbsolutePath())) {
-                        copied += copyAuctions(lite, c);
-                        copied += copySold(lite, c);
-                        copied += copyExpired(lite, c);
-                        copied += copyWanted(lite, c);
+                Copie copie = new Copie();
+                long sequence = 0;
+                try (Connection lite = DriverManager.getConnection("jdbc:sqlite:" + sqliteFile.getAbsolutePath())) {
+                    copie.copy(lite, c, "auctions", AUCTIONS, new String[]{"id", "seller_uuid", "seller_name", "item_serialized", "price",
+                        "list_timestamp", "expire_timestamp", "type", "highest_bid", "highest_bidder_uuid", "highest_bidder_name"},
+                        new String[]{null, null, null, null, null, null, null, "'SALE'", "NULL", "NULL", "NULL"}, false);
+                    copie.copy(lite, c, "sold_items", SOLD, new String[]{"id", "original_auction_id", "seller_uuid", "seller_name", "buyer_uuid",
+                        "buyer_name", "item_name", "item_serialized", "price", "sold_timestamp", "type", "seller_notified"},
+                        new String[]{null, null, null, null, null, null, null, null, null, null, "'SALE'", "1"}, true);
+                    copie.copy(lite, c, "expired_items", EXPIRED, new String[]{"id", "original_auction_id", "owner_uuid", "owner_name",
+                        "item_serialized", "expiration_timestamp", "claimed", "cancel_reason"},
+                        new String[]{null, null, null, null, null, null, "0", "NULL"}, false);
+                    copie.copy(lite, c, "wanted_requests", WANTED, new String[]{"id", "owner_uuid", "owner_name", "text", "created_at", "expires_at"},
+                        new String[]{null, null, null, null, null, null}, false);
+                    if (hasTable(lite, "sqlite_sequence")) {
+                        try (Statement st = lite.createStatement();
+                             ResultSet rs = st.executeQuery("SELECT seq FROM sqlite_sequence WHERE name = 'auctions'")) {
+                            sequence = rs.next() ? rs.getLong(1) : 0;
+                        }
                     }
                 }
+                copie.verify(c);
                 c.commit();
-                return copied;
+                return new ImportReport(copie.count(AUCTIONS), copie.count(SOLD), copie.count(EXPIRED), copie.count(WANTED),
+                    copie.converted, copie.keptLegacy, sequence);
             } catch (SQLException | RuntimeException e) {
                 c.rollback();
                 throw e;
@@ -247,13 +275,155 @@ public final class SharedDatabase {
         }
     }
 
+    /** Lignes copiées pendant une reprise, gardées pour les relire avant de valider. */
+    private final class Copie {
+        private final java.util.Map<String, java.util.List<Object[]>> ecrites = new java.util.LinkedHashMap<>();
+        private final java.util.Map<String, String[]> colonnes = new java.util.HashMap<>();
+        int converted;
+        int keptLegacy;
+
+        int count(String table) {
+            return ecrites.getOrDefault(table, java.util.List.of()).size();
+        }
+
+        /**
+         * Copie une table ; une colonne absente de l'ancienne base prend la valeur par défaut donnée (bases créées avant
+         * l'ajout des enchères, des raisons d'annulation ou du récapitulatif des ventes).
+         */
+        void copy(Connection lite, Connection c, String source, String target, String[] cols, String[] defaults, boolean ignoreDuplicates) throws SQLException {
+            colonnes.put(target, cols);
+            java.util.List<Object[]> rows = ecrites.computeIfAbsent(target, k -> new java.util.ArrayList<>());
+            if (!hasTable(lite, source)) {
+                return;
+            }
+            StringBuilder select = new StringBuilder("SELECT ");
+            for (int i = 0; i < cols.length; i++) {
+                select.append(i == 0 ? "" : ", ").append(defaults[i] == null ? cols[i] : col(lite, source, cols[i], defaults[i]));
+            }
+            String insert = "INSERT " + (ignoreDuplicates ? "IGNORE " : "") + "INTO " + target + " (" + String.join(", ", cols) + ") VALUES ("
+                + "?,".repeat(cols.length - 1) + "?)";
+            int item = java.util.Arrays.asList(cols).indexOf("item_serialized");
+            try (Statement st = lite.createStatement(); ResultSet rs = st.executeQuery(select + " FROM " + source);
+                 PreparedStatement ps = c.prepareStatement(insert)) {
+                while (rs.next()) {
+                    Object[] row = new Object[cols.length];
+                    for (int i = 0; i < cols.length; i++) {
+                        row[i] = normalize(cols[i], rs.getObject(i + 1));
+                    }
+                    if (item >= 0 && org.Cry_Legende.sHAuctions.util.SerializationUtil.isLegacy((String) row[item])) {
+                        String now = org.Cry_Legende.sHAuctions.util.SerializationUtil.convertLegacy((String) row[item]);
+                        if (now != null) {
+                            row[item] = now;
+                            converted++;
+                        } else {
+                            keptLegacy++;
+                            logger.warning("Reprise : objet de " + source + " #" + row[0] + " gardé à l'ancien format (conversion pas identique ou objet illisible).");
+                        }
+                    }
+                    for (int i = 0; i < cols.length; i++) {
+                        ps.setObject(i + 1, row[i]);
+                    }
+                    if (ps.executeUpdate() > 0) {
+                        rows.add(row);
+                    } else {
+                        logger.warning("Reprise : " + source + " #" + row[0] + " ignorée (annonce déjà vendue).");
+                    }
+                }
+            }
+        }
+
+        /** Relit chaque ligne écrite et la compare à l'originale ; un écart lève une erreur (la transaction est annulée). */
+        void verify(Connection c) throws SQLException {
+            for (java.util.Map.Entry<String, java.util.List<Object[]>> table : ecrites.entrySet()) {
+                String[] cols = colonnes.get(table.getKey());
+                java.util.Map<Long, Object[]> attendues = new java.util.HashMap<>();
+                for (Object[] row : table.getValue()) {
+                    attendues.put(((Number) row[0]).longValue(), row);
+                }
+                int lues = 0;
+                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery("SELECT " + String.join(", ", cols) + " FROM " + table.getKey())) {
+                    while (rs.next()) {
+                        Object[] attendue = attendues.get(rs.getLong(1));
+                        if (attendue == null) {
+                            throw new SQLException("Reprise : ligne " + table.getKey() + " #" + rs.getLong(1) + " en trop dans la base");
+                        }
+                        for (int i = 0; i < cols.length; i++) {
+                            Object lu = normalize(cols[i], rs.getObject(i + 1));
+                            if (!java.util.Objects.equals(lu, attendue[i])) {
+                                throw new SQLException("Reprise : " + table.getKey() + " #" + rs.getLong(1) + ", colonne " + cols[i] + " différente après copie");
+                            }
+                        }
+                        lues++;
+                    }
+                }
+                if (lues != attendues.size()) {
+                    throw new SQLException("Reprise : " + table.getKey() + " compte " + lues + " ligne(s) au lieu de " + attendues.size());
+                }
+            }
+        }
+    }
+
+    /** Même représentation des deux côtés : entiers en long, nombres à virgule en double, booléens en 0/1. */
+    private static Object normalize(String column, Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Boolean b) {
+            return b ? 1L : 0L;
+        }
+        if (value instanceof Number n) {
+            boolean decimal = column.equals("price") || column.equals("highest_bid");
+            return decimal ? (Object) n.doubleValue() : (Object) n.longValue();
+        }
+        return value.toString();
+    }
+
     /**
-     * Numérote les nouvelles annonces au-delà de toutes celles déjà connues. Les ventes et les invendus repris de
-     * l'ancienne base gardent l'identifiant de leur annonce, souvent plus grand que la dernière annonce encore en cours :
-     * sans cela, la vente ou le retour aux invendus d'une nouvelle annonce heurte la clé unique sur original_auction_id
-     * (vente payée mais jamais confirmée, enchère jamais réglée). Ne fait que monter le compteur, jamais le baisser.
+     * Convertit au format actuel les objets encore à l'ancien format dans la base MariaDB (base du mode réseau remplie par
+     * une version précédente). Chaque objet est vérifié avant d'être écrit, et la ligne n'est réécrite que si elle n'a pas
+     * changé entre-temps. Un objet que la conversion ne rend pas à l'identique reste à l'ancien format (toujours lisible).
+     *
+     * @return nombre d'objets convertis
      */
-    public void raiseAuctionIdsAboveHistory() {
+    public int convertLegacyItems() throws SQLException {
+        int converted = 0;
+        int kept = 0;
+        try (Connection c = getConnection()) {
+            for (String table : new String[]{AUCTIONS, SOLD, EXPIRED}) {
+                java.util.List<Object[]> todo = new java.util.ArrayList<>();
+                try (Statement st = c.createStatement();
+                     ResultSet rs = st.executeQuery("SELECT id, item_serialized FROM " + table + " WHERE item_serialized LIKE 'rO0%'")) {
+                    while (rs.next()) {
+                        todo.add(new Object[]{rs.getLong(1), rs.getString(2)});
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement("UPDATE " + table + " SET item_serialized = ? WHERE id = ? AND item_serialized = ?")) {
+                    for (Object[] row : todo) {
+                        String now = org.Cry_Legende.sHAuctions.util.SerializationUtil.convertLegacy((String) row[1]);
+                        if (now == null) {
+                            kept++;
+                            continue;
+                        }
+                        ps.setString(1, now);
+                        ps.setLong(2, (Long) row[0]);
+                        ps.setString(3, (String) row[1]);
+                        converted += ps.executeUpdate();
+                    }
+                }
+            }
+        }
+        if (converted > 0 || kept > 0) {
+            logger.info("Objets à l'ancien format : " + converted + " converti(s), " + kept + " gardé(s) tels quels (conversion pas identique ou objet illisible).");
+        }
+        return converted;
+    }
+
+    /**
+     * Numérote les nouvelles annonces au-delà de toutes celles déjà connues (annonces en cours, ventes, invendus, et la
+     * numérotation de l'ancienne base reprise) : la vente ou le retour aux invendus d'une nouvelle annonce ne heurte jamais
+     * la clé unique sur original_auction_id. Ne fait que monter le compteur, jamais le baisser.
+     */
+    public void raiseAuctionIdsAboveHistory(long atLeast) {
         try (Connection c = getConnection(); Statement st = c.createStatement()) {
             long highest;
             try (ResultSet rs = st.executeQuery("SELECT GREATEST("
@@ -262,6 +432,7 @@ public final class SharedDatabase {
                 + "COALESCE((SELECT MAX(original_auction_id) FROM " + EXPIRED + "), 0))")) {
                 highest = rs.next() ? rs.getLong(1) : 0L;
             }
+            highest = Math.max(highest, atLeast);
             long next = 0L;
             try (ResultSet rs = st.executeQuery("SELECT AUTO_INCREMENT FROM information_schema.TABLES "
                 + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '" + AUCTIONS + "'")) {
@@ -288,8 +459,7 @@ public final class SharedDatabase {
     }
 
     /**
-     * Colonne lue telle quelle si elle existe dans l'ancienne base, sinon remplacée par une valeur par défaut
-     * (bases créées avant l'ajout des enchères, des raisons d'annulation ou du récapitulatif des ventes).
+     * Colonne lue telle quelle si elle existe dans l'ancienne base, sinon remplacée par une valeur par défaut.
      */
     private static String col(Connection lite, String table, String column, String fallback) throws SQLException {
         try (Statement st = lite.createStatement(); ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
@@ -300,121 +470,5 @@ public final class SharedDatabase {
             }
         }
         return fallback + " AS " + column;
-    }
-
-    private int copyAuctions(Connection lite, Connection c) throws SQLException {
-        if (!hasTable(lite, "auctions")) return 0;
-        int n = 0;
-        try (Statement st = lite.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id, seller_uuid, seller_name, item_serialized, price, list_timestamp, expire_timestamp, "
-                 + col(lite, "auctions", "type", "'SALE'") + ", " + col(lite, "auctions", "highest_bid", "NULL") + ", "
-                 + col(lite, "auctions", "highest_bidder_uuid", "NULL") + ", " + col(lite, "auctions", "highest_bidder_name", "NULL")
-                 + " FROM auctions");
-             PreparedStatement ps = c.prepareStatement("INSERT INTO " + AUCTIONS + " (id, seller_uuid, seller_name, item_serialized, price, "
-                 + "list_timestamp, expire_timestamp, type, highest_bid, highest_bidder_uuid, highest_bidder_name) VALUES (?,?,?,?,?,?,?,?,?,?,?)")) {
-            while (rs.next()) {
-                ps.setLong(1, rs.getLong(1));
-                ps.setString(2, rs.getString(2));
-                ps.setString(3, rs.getString(3));
-                ps.setString(4, rs.getString(4));
-                ps.setDouble(5, rs.getDouble(5));
-                ps.setLong(6, rs.getLong(6));
-                ps.setLong(7, rs.getLong(7));
-                String type = rs.getString(8);
-                ps.setString(8, type == null ? "SALE" : type);
-                double bid = rs.getDouble(9);
-                if (rs.wasNull()) {
-                    ps.setNull(9, Types.DOUBLE);
-                } else {
-                    ps.setDouble(9, bid);
-                }
-                ps.setString(10, rs.getString(10));
-                ps.setString(11, rs.getString(11));
-                ps.executeUpdate();
-                n++;
-            }
-        }
-        return n;
-    }
-
-    private int copySold(Connection lite, Connection c) throws SQLException {
-        if (!hasTable(lite, "sold_items")) return 0;
-        int n = 0;
-        // INSERT IGNORE : une vente déjà en double dans l'ancienne base ne bloque pas l'importation (clé unique)
-        try (Statement st = lite.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id, original_auction_id, seller_uuid, seller_name, buyer_uuid, buyer_name, item_name, "
-                 + "item_serialized, price, sold_timestamp, " + col(lite, "sold_items", "type", "'SALE'") + ", "
-                 + col(lite, "sold_items", "seller_notified", "1") + " FROM sold_items");
-             PreparedStatement ps = c.prepareStatement("INSERT IGNORE INTO " + SOLD + " (id, original_auction_id, seller_uuid, seller_name, "
-                 + "buyer_uuid, buyer_name, item_name, item_serialized, price, sold_timestamp, type, seller_notified) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")) {
-            while (rs.next()) {
-                ps.setLong(1, rs.getLong(1));
-                long original = rs.getLong(2);
-                if (rs.wasNull()) {
-                    ps.setNull(2, Types.BIGINT);
-                } else {
-                    ps.setLong(2, original);
-                }
-                for (int i = 3; i <= 8; i++) {
-                    ps.setString(i, rs.getString(i));
-                }
-                ps.setDouble(9, rs.getDouble(9));
-                ps.setLong(10, rs.getLong(10));
-                String type = rs.getString(11);
-                ps.setString(11, type == null ? "SALE" : type);
-                ps.setInt(12, rs.getInt(12));
-                if (ps.executeUpdate() > 0) {
-                    n++;
-                } else {
-                    logger.warning("Importation : vente #" + rs.getLong(1) + " ignorée (annonce " + original + " déjà vendue).");
-                }
-            }
-        }
-        return n;
-    }
-
-    private int copyExpired(Connection lite, Connection c) throws SQLException {
-        if (!hasTable(lite, "expired_items")) return 0;
-        int n = 0;
-        try (Statement st = lite.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id, original_auction_id, owner_uuid, owner_name, item_serialized, expiration_timestamp, "
-                 + "claimed, " + col(lite, "expired_items", "cancel_reason", "NULL") + " FROM expired_items");
-             PreparedStatement ps = c.prepareStatement("INSERT INTO " + EXPIRED + " (id, original_auction_id, owner_uuid, owner_name, "
-                 + "item_serialized, expiration_timestamp, claimed, cancel_reason) VALUES (?,?,?,?,?,?,?,?)")) {
-            while (rs.next()) {
-                ps.setLong(1, rs.getLong(1));
-                ps.setLong(2, rs.getLong(2));
-                ps.setString(3, rs.getString(3));
-                ps.setString(4, rs.getString(4));
-                ps.setString(5, rs.getString(5));
-                ps.setLong(6, rs.getLong(6));
-                ps.setInt(7, rs.getBoolean(7) ? 1 : 0);
-                ps.setString(8, rs.getString(8));
-                ps.executeUpdate();
-                n++;
-            }
-        }
-        return n;
-    }
-
-    private int copyWanted(Connection lite, Connection c) throws SQLException {
-        if (!hasTable(lite, "wanted_requests")) return 0;
-        int n = 0;
-        try (Statement st = lite.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id, owner_uuid, owner_name, text, created_at, expires_at FROM wanted_requests");
-             PreparedStatement ps = c.prepareStatement("INSERT INTO " + WANTED + " (id, owner_uuid, owner_name, text, created_at, expires_at) "
-                 + "VALUES (?,?,?,?,?,?)")) {
-            while (rs.next()) {
-                ps.setLong(1, rs.getLong(1));
-                ps.setString(2, rs.getString(2));
-                ps.setString(3, rs.getString(3));
-                ps.setString(4, rs.getString(4));
-                ps.setLong(5, rs.getLong(5));
-                ps.setLong(6, rs.getLong(6));
-                ps.executeUpdate();
-                n++;
-            }
-        }
-        return n;
     }
 }

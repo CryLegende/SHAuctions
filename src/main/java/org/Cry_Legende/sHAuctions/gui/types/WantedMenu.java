@@ -34,7 +34,7 @@ public class WantedMenu extends AbstractMenu {
 
     private final WantedManager wanted;
     private final boolean ownOnly;
-    private List<WantedRequest> all = new ArrayList<>();
+    private volatile List<WantedRequest> all = new ArrayList<>();
     private List<WantedRequest> page = new ArrayList<>();
 
     public WantedMenu(SHAuctions plugin, GUIManager guiManager, Player viewer, boolean ownOnly) {
@@ -44,13 +44,22 @@ public class WantedMenu extends AbstractMenu {
     }
 
     @Override
+    protected boolean readsDatabase() {
+        return true;
+    }
+
+    @Override
+    protected void loadData() {
+        all = ownOnly ? wanted.listActive(viewer.getUniqueId()) : wanted.listActive();
+    }
+
+    @Override
     protected void preparePageData() {
         if (menuDefinition == null) {
             totalPages = 1;
             currentPage = 1;
             return;
         }
-        all = ownOnly ? wanted.listActive(viewer.getUniqueId()) : wanted.listActive();
         List<Integer> slots = menuDefinition.getAuctionItemSlots();
         int perPage = slots == null || slots.isEmpty() ? 1 : slots.size();
         setTotalPages((int) Math.ceil((double) all.size() / perPage));
@@ -169,17 +178,15 @@ public class WantedMenu extends AbstractMenu {
         if (index < 0 || index >= page.size()) {
             return;
         }
-        // Relue en base : supprimée ou expirée entre l'affichage et le clic
-        WantedRequest request = wanted.get(page.get(index).id());
-        if (request == null || request.expiresAt() <= System.currentTimeMillis() / 1000L) {
+        // Expirée depuis l'affichage ; une recherche supprimée entre-temps est refusée par la base à la suppression
+        WantedRequest request = page.get(index);
+        if (request.expiresAt() <= System.currentTimeMillis() / 1000L) {
             plugin.getMessageManager().sendMessage(viewer, "recherche_introuvable");
             refresh();
             return;
         }
         if (ownOnly || clickType.isRightClick()) {
-            if (wanted.delete(viewer, request)) {
-                refresh();
-            }
+            wanted.delete(viewer, request, this::refresh);
             return;
         }
         if (request.isOwnedBy(viewer.getUniqueId())) {
