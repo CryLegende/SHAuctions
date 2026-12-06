@@ -494,7 +494,11 @@ public class AuctionManager {
             }
             return true;
         });
-        if (!given && !expiredItemDAO.markAsUnclaimed(expiredItemId)) {
+        // Joueur parti avant de recevoir l'objet : l'invendu redevient récupérable. Si la purge des invendus récupérés
+        // (passage complet, autre fil) l'a effacé entre-temps, il est réécrit tel qu'il était.
+        if (!given && !expiredItemDAO.markAsUnclaimed(expiredItemId)
+            && !expiredItemDAO.addExpiredItem(expiredItem.getOriginalAuctionId(), expiredItem.getOwnerUuid(), expiredItem.getOwnerName(),
+                itemStack, expiredItem.getExpirationTimestamp(), expiredItem.getCancelReason())) {
             plugin.getLogger().severe("Expired item ID " + expiredItemId + " was marked as claimed but " + player.getName()
                 + " left before receiving it: set claimed = 0 by hand.");
         }
