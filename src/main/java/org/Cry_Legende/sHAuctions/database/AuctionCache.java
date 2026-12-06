@@ -20,7 +20,8 @@ import java.util.logging.Logger;
  * lisent sans jamais toucher à la base, depuis n'importe quel fil.
  * <p>
  * La base reste la référence. Chaque changement fait par ce serveur ou annoncé par un autre ({@link #reload(long)}) relit
- * la ligne concernée, et tout est relu régulièrement ({@link #reloadAll()}). Ces relectures se font hors du fil principal.
+ * la ligne concernée, et tout est relu à chaque passage complet de la tâche des échéances ({@link #reloadAll()}). Ces
+ * relectures se font hors du fil principal.
  * Les écritures de l'interface passent par la base, puis relisent la ligne.
  */
 public final class AuctionCache implements AuctionDAO {
@@ -34,6 +35,10 @@ public final class AuctionCache implements AuctionDAO {
     private final ConcurrentHashMap<Long, AuctionItem> parId = new ConcurrentHashMap<>();
     // Instantané trié, remplacé d'un bloc à chaque changement : une lecture ne voit jamais une liste à moitié faite
     private volatile List<AuctionItem> triees = List.of();
+    // Début (System.nanoTime) de la lecture qui a fait l'état actuel : dernière lecture complète, et annonces relues seules
+    // depuis ; sous le verrou de l'objet
+    private Long lectureComplete;
+    private final java.util.Map<Long, Long> luesSeules = new java.util.HashMap<>();
 
     public AuctionCache(MariaAuctionDAO db, Logger logger, BinaryOperator<String> option) {
         this.db = db;
@@ -49,6 +54,7 @@ public final class AuctionCache implements AuctionDAO {
 
     /** Relit toutes les annonces. Rend faux si la base n'a pas répondu (le cache garde alors son contenu). */
     public boolean reloadAll() {
+        long lu = System.nanoTime();
         List<AuctionItem> rows;
         try {
             rows = db.loadVisible();
@@ -56,21 +62,46 @@ public final class AuctionCache implements AuctionDAO {
             logger.log(Level.WARNING, "Annonces en cours non relues", e);
             return false;
         }
-        ConcurrentHashMap<Long, AuctionItem> lues = new ConcurrentHashMap<>();
-        for (AuctionItem row : rows) {
-            AuctionItem known = parId.get(row.getId());
-            lues.put(row.getId(), known != null && same(known, row) ? known : prepared(row));
-        }
+        applyAll(rows, lu);
+        return true;
+    }
+
+    /**
+     * Remplace le contenu par une lecture complète commencée à {@code lu} (System.nanoTime). Une annonce relue seule par
+     * une lecture commencée après celle-ci garde son état, plus récent ; une lecture complète plus récente déjà appliquée
+     * l'emporte.
+     */
+    void applyAll(List<AuctionItem> rows, long lu) {
         synchronized (this) {
+            if (lectureComplete != null && lu - lectureComplete < 0) {
+                return;
+            }
+            java.util.Map<Long, AuctionItem> lues = new java.util.HashMap<>();
+            for (AuctionItem row : rows) {
+                AuctionItem known = parId.get(row.getId());
+                lues.put(row.getId(), known != null && same(known, row) ? known : prepared(row));
+            }
+            for (java.util.Map.Entry<Long, Long> e : luesSeules.entrySet()) {
+                if (e.getValue() - lu > 0) {
+                    AuctionItem current = parId.get(e.getKey());
+                    if (current != null) {
+                        lues.put(e.getKey(), current);
+                    } else {
+                        lues.remove(e.getKey());
+                    }
+                }
+            }
             parId.keySet().retainAll(lues.keySet());
             parId.putAll(lues);
+            lectureComplete = lu;
+            luesSeules.values().removeIf(t -> t - lu <= 0);
             rebuild();
         }
-        return true;
     }
 
     /** Relit une annonce après un changement : présente, elle est mise à jour, sinon elle sort du cache. */
     public void reload(long id) {
+        long lu = System.nanoTime();
         AuctionItem row;
         try {
             row = db.loadVisible(id);
@@ -78,24 +109,34 @@ public final class AuctionCache implements AuctionDAO {
             logger.log(Level.WARNING, "Annonce " + id + " non relue : elle le sera au prochain passage", e);
             return;
         }
+        apply(id, row, lu);
+    }
+
+    /**
+     * Met à jour une annonce d'après une lecture commencée à {@code lu} (System.nanoTime), null = plus en vente. Deux
+     * relectures qui se croisent (deux mises, une vente pendant un passage complet) ne remettent jamais un état plus
+     * ancien par-dessus un plus récent.
+     */
+    void apply(long id, AuctionItem row, long lu) {
         synchronized (this) {
+            Long seule = luesSeules.get(id);
+            if ((lectureComplete != null && lu - lectureComplete < 0) || (seule != null && lu - seule < 0)) {
+                return;
+            }
             if (row == null) {
                 parId.remove(id);
             } else {
                 AuctionItem known = parId.get(id);
                 parId.put(id, known != null && same(known, row) ? known : prepared(row));
             }
+            luesSeules.put(id, lu);
             rebuild();
         }
     }
 
     /** L'annonce n'est plus en vente (retirée par ce serveur) : elle sort du cache sans relecture. */
     public void forget(long id) {
-        synchronized (this) {
-            if (parId.remove(id) != null) {
-                rebuild();
-            }
-        }
+        apply(id, null, System.nanoTime());
     }
 
     /** Même ligne, même état : l'objet déjà lu est gardé. */

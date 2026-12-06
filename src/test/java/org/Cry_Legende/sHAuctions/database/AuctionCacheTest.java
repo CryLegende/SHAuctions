@@ -119,4 +119,60 @@ class AuctionCacheTest {
         assertNull(cache.getAuctionById(id));
         assertEquals(0, cache.countActiveAuctions());
     }
+
+    @Test
+    void relectureManqueeRattrapeeParLePassageComplet() throws Exception {
+        UUID a = UUID.randomUUID();
+        long t = now();
+        long vendue = insert(a, "SALE", t - 60, t + 3600);
+        long finie = insert(a, "SALE", t - 60, t - 1);
+        assertTrue(cache.reloadAll());
+        assertEquals(1, cache.countSaleAuctionsBySeller(a));
+        assertTrue(cache.nextExpiry() <= t);
+
+        // Achat et règlement faits en base, mais leurs relectures ont échoué (base indisponible un instant)
+        sql("DELETE FROM shauctions_auctions WHERE id IN (" + vendue + ", " + finie + ")");
+        assertNotNull(cache.getAuctionById(vendue), "fantôme tant que rien ne relit");
+        assertTrue(cache.nextExpiry() <= t, "la tâche des échéances relancerait un passage toutes les 5 s");
+
+        assertTrue(cache.reloadAll());
+        assertNull(cache.getAuctionById(vendue));
+        assertEquals(0, cache.countSaleAuctionsBySeller(a), "la limite du vendeur ne compte plus le fantôme");
+        assertEquals(Long.MAX_VALUE, cache.nextExpiry());
+    }
+
+    private static AuctionItem row(long id, UUID seller, String type, double bid, long expire) {
+        return new AuctionItem(id, seller, "V", "OBJET", 100, now(), expire, type, bid, bid > 0 ? UUID.randomUUID() : null, bid > 0 ? "M" : null);
+    }
+
+    @Test
+    void relecturesQuiSeCroisent() throws Exception {
+        UUID a = UUID.randomUUID();
+        long fin = now() + 3600;
+        long enchere = insert(a, "BID", now(), fin);
+        assertTrue(cache.reloadAll());
+        long t = System.nanoTime();
+
+        // deux mises : la relecture de la première arrive après celle de la seconde
+        cache.apply(enchere, row(enchere, a, "BID", 200, fin), t + 2_000);
+        cache.apply(enchere, row(enchere, a, "BID", 100, fin), t + 1_000);
+        assertEquals(200, cache.getAuctionById(enchere).getHighestBid(), 0.001, "jamais une mise plus ancienne par-dessus");
+
+        // vente faite pendant un passage complet qui avait lu la base avant elle
+        cache.apply(enchere, null, t + 4_000);
+        cache.applyAll(List.of(row(enchere, a, "BID", 200, fin)), t + 3_000);
+        assertNull(cache.getAuctionById(enchere), "le passage complet ne fait pas revenir une annonce vendue");
+
+        // annonce publiée pendant un passage complet qui ne l'avait pas encore lue
+        long nouvelle = 999;
+        cache.apply(nouvelle, row(nouvelle, a, "SALE", -1, fin), t + 6_000);
+        cache.applyAll(List.of(), t + 5_000);
+        assertNotNull(cache.getAuctionById(nouvelle), "le passage complet ne fait pas disparaître une annonce toute neuve");
+
+        // relecture seule commencée avant un passage complet déjà appliqué : ignorée
+        cache.applyAll(List.of(row(nouvelle, a, "SALE", -1, fin)), t + 8_000);
+        cache.apply(nouvelle, null, t + 7_000);
+        assertNotNull(cache.getAuctionById(nouvelle));
+        assertEquals(1, cache.countActiveAuctions());
+    }
 }

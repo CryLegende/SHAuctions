@@ -1,6 +1,7 @@
 package org.Cry_Legende.sHAuctions.task;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
+import org.Cry_Legende.sHAuctions.database.AuctionCache;
 import org.Cry_Legende.sHAuctions.database.dao.ExpiredItemDAO;
 import org.bukkit.scheduler.BukkitRunnable;
 
@@ -12,6 +13,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * au plus tard, un passage est lancé hors du fil principal : règlement en base des annonces finies (enchère remportée,
  * vente invendue), puis, au passage complet, purge des vieux invendus. Un seul passage à la fois ; en mode réseau,
  * seul le serveur meneur règle.
+ * <p>
+ * Chaque passage complet (sur tous les serveurs) relit aussi toutes les annonces en mémoire, comme un passage qui laisse
+ * en mémoire une annonce finie : une relecture manquée (base indisponible un instant, message réseau perdu) ne laisse
+ * jamais une annonce fantôme dans les menus et les limites, ni un passage relancé toutes les 5 s.
  */
 public class ExpirationTask extends BukkitRunnable {
 
@@ -32,12 +37,14 @@ public class ExpirationTask extends BukkitRunnable {
 
     @Override
     public void run() {
-        if (enCours.get() || !plugin.isExpiryOwner()) {
+        if (enCours.get()) {
             return;
         }
         long now = System.currentTimeMillis() / 1000L;
+        boolean owner = plugin.isExpiryOwner();
+        AuctionCache cache = plugin.getDatabaseManager().getAuctionCache();
         boolean complet = now >= prochainComplet;
-        boolean finie = plugin.getDatabaseManager().getAuctionCache().nextExpiry() <= now && now - dernier >= ECART_MIN_SECONDES;
+        boolean finie = owner && cache.nextExpiry() <= now && now - dernier >= ECART_MIN_SECONDES;
         if (!complet && !finie) {
             return;
         }
@@ -48,9 +55,14 @@ public class ExpirationTask extends BukkitRunnable {
         enCours.set(true);
         plugin.getFils().flux(() -> {
             try {
-                plugin.getAuctionManager().processExpiredAuctions();
-                if (complet) {
-                    cleanup();
+                if (owner) {
+                    plugin.getAuctionManager().processExpiredAuctions();
+                    if (complet) {
+                        cleanup();
+                    }
+                }
+                if (complet || cache.nextExpiry() <= System.currentTimeMillis() / 1000L) {
+                    cache.reloadAll();
                 }
             } finally {
                 enCours.set(false);
