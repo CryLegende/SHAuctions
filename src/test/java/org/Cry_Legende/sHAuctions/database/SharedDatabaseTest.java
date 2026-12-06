@@ -349,8 +349,10 @@ class SharedDatabaseTest {
             st.execute("INSERT INTO sold_items VALUES (6, 70, '" + u + "', 'V', '" + u + "', 'A', 'Objet', 'OBJ', 3, 1)");
             st.execute("INSERT INTO expired_items VALUES (9, 71, '" + u + "', 'V', 'OBJ', 1, 1)");
         }
+        assertNull(db.importMark(), "aucune reprise encore");
         SharedDatabase.ImportReport report = db.importSqliteOnce(file, "poc1");
         assertNotNull(report);
+        assertTrue(db.importMark().startsWith("poc1 "), "la reprise dit qui l'a faite : un serveur seul refuse d'ouvrir sur la base d'un autre");
         assertEquals(3, report.rows(), "le doublon de vente est écarté");
         assertEquals(1, report.sold());
         assertNull(db.importSqliteOnce(file, "poc2"), "jamais deux fois");

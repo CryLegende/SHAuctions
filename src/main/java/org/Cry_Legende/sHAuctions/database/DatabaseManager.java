@@ -49,7 +49,7 @@ public class DatabaseManager {
             opened = new SharedDatabase(plugin.getLogger(), url, user, password, timeoutMs);
             opened.createTables();
             opened.convertLegacyItems();
-            long sequence = importOldDatabase(opened, serverName);
+            long sequence = importOldDatabase(opened, serverName, network);
             opened.raiseAuctionIdsAboveHistory(sequence);
             this.shared = opened;
             this.network = network;
@@ -62,6 +62,12 @@ public class DatabaseManager {
                 throw new SQLException("annonces en cours illisibles");
             }
             return true;
+        } catch (RepriseRefusee e) {
+            plugin.getLogger().severe(e.getMessage());
+            if (opened != null) {
+                opened.close();
+            }
+            return false;
         } catch (SQLException | RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "Base MariaDB indisponible (" + url + ") : HDV fermé.", e);
             if (opened != null) {
@@ -71,20 +77,33 @@ public class DatabaseManager {
         }
     }
 
+    /** Base visée qui a déjà reçu la reprise d'un autre HDV : l'HDV reste fermé, le fichier SQLite n'est pas touché. */
+    private static final class RepriseRefusee extends SQLException {
+        RepriseRefusee(String message) {
+            super(message);
+        }
+    }
+
     /**
      * Reprend l'ancienne base SQLite si elle est là : copiée, objets convertis, chaque ligne relue avant de valider. Une fois
-     * la reprise validée, le fichier est supprimé. Une base déjà reprise (mode réseau : par un autre serveur) laisse le
-     * fichier tel quel.
+     * la reprise validée, le fichier est supprimé. Une base déjà reprise laisse le fichier tel quel : en réseau, c'est un
+     * autre serveur qui l'a reprise ; seul, la base visée n'est pas la bonne (celle d'un autre serveur ou d'un essai) et
+     * l'HDV reste fermé plutôt que d'ouvrir sur ses données.
      *
      * @return la dernière annonce numérotée dans l'ancienne base (0 sans reprise)
      */
-    private long importOldDatabase(SharedDatabase db, String serverName) throws SQLException {
+    private long importOldDatabase(SharedDatabase db, String serverName, boolean network) throws SQLException {
         File sqlite = new File(plugin.getDataFolder(), plugin.getConfigManager().getString("database.filename", "shauctions.db"));
         if (!sqlite.isFile()) {
             return 0;
         }
         SharedDatabase.ImportReport report = db.importSqliteOnce(sqlite, serverName);
         if (report == null) {
+            if (!network) {
+                throw new RepriseRefusee("Base SQLite " + sqlite.getName() + " encore là, mais la base de base-de-donnees a déjà reçu la reprise "
+                    + "d'un HDV (" + db.importMark() + ") : ce n'est sans doute pas la base de ce serveur. HDV fermé, fichier laissé tel quel. "
+                    + "Si c'est bien la bonne base, retirer le fichier puis redémarrer.");
+            }
             plugin.getLogger().warning("Base SQLite " + sqlite.getName() + " présente mais l'HDV a déjà été repris dans MariaDB : fichier laissé tel quel.");
             return 0;
         }

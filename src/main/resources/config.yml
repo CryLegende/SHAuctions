@@ -92,7 +92,8 @@
 
 # Base de l'HDV : MariaDB (tables shauctions_*, créées au premier démarrage). Annonces en cours gardées en mémoire, rien
 # n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé sur ce
-# serveur. Demande un redémarrage. En mode réseau, c'est reseau.base-de-donnees qui sert.
+# serveur ; de même si elle a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur (database.filename)
+# est encore là. Demande un redémarrage. En mode réseau, c'est reseau.base-de-donnees qui sert.
 base-de-donnees:
   url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
   utilisateur: Serveur
@@ -398,7 +399,7 @@ formatting:
 # Tâches planifiées
 tasks:
   # La fin des annonces est surveillée chaque seconde (en mémoire) et réglée dès qu'elle tombe ; un passage complet, avec
-  # la purge des vieux invendus, a lieu au moins à cet intervalle, en secondes.
+  # la purge des vieux invendus et la relecture des annonces en mémoire, a lieu au moins à cet intervalle, en secondes.
   expiration_check_interval_seconds: 300 # 5 minutes
 
 # Options diverses

@@ -275,6 +275,14 @@ public final class SharedDatabase {
         }
     }
 
+    /** Qui a fait la reprise de l'ancienne base et quand (« serveur horodatage en ms »), ou null si elle n'a pas eu lieu. */
+    public String importMark() throws SQLException {
+        try (Connection c = getConnection(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT v FROM " + STATE + " WHERE k = 'import_sqlite'")) {
+            return rs.next() ? rs.getString(1) : null;
+        }
+    }
+
     /** Lignes copiées pendant une reprise, gardées pour les relire avant de valider. */
     private final class Copie {
         private final java.util.Map<String, java.util.List<Object[]>> ecrites = new java.util.LinkedHashMap<>();
