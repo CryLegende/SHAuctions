@@ -9,8 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.UUID;
@@ -19,6 +18,10 @@ import java.util.UUID;
  * Intercepte les messages de chat des joueurs en attente d'une saisie (enchère ou raison d'annulation).
  *
  * <p>Le message est lu sur le fil du chat ; la mise ou l'annulation repart du fil principal, comme un clic de menu.</p>
+ *
+ * <p>Écoute {@link AsyncPlayerChatEvent} en LOWEST : Paper le lance avant l'évènement de chat moderne, donc la saisie est
+ * prise avant le mute (Essentials, LiteBans), le chat d'île, les régions WorldGuard et le chat de SHChatControl, et le
+ * montant tapé n'est jamais vu ni diffusé par eux.</p>
  */
 public class ChatInputListener implements Listener {
 
@@ -34,8 +37,9 @@ public class ChatInputListener implements Listener {
         this.messageManager = plugin.getMessageManager();
     }
 
+    @SuppressWarnings("deprecation") // voir la description de la classe : l'évènement moderne passe après tous les autres
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onPlayerChat(AsyncChatEvent event) {
+    public void onPlayerChat(AsyncPlayerChatEvent event) {
         final Player player = event.getPlayer();
         ChatInputManager.PendingInput pending = chatInputManager.peek(player.getUniqueId());
         if (pending == null) {
@@ -45,7 +49,7 @@ public class ChatInputListener implements Listener {
         // Empêcher la diffusion du message dans le chat public.
         event.setCancelled(true);
 
-        final String raw = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        final String raw = event.getMessage().trim();
 
         // Annulation par mot-clé.
         if (isCancelKeyword(raw)) {
