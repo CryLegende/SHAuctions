@@ -35,7 +35,7 @@ public class InventoryClickListener implements Listener {
         Inventory clickedInventory = event.getClickedInventory(); // L'inventaire où le clic a eu lieu
 
         // Vérifier si le clic a eu lieu dans un de nos menus
-        InventoryHolder holder = event.getInventory().getHolder(); // L'inventaire du haut (notre GUI)
+        InventoryHolder holder = event.getInventory().getHolder(false); // L'inventaire du haut (notre GUI)
 
         if (holder instanceof AbstractMenu) {
             AbstractMenu menu = (AbstractMenu) holder;
@@ -70,7 +70,7 @@ public class InventoryClickListener implements Listener {
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         // Empêcher le drag d'items dans nos menus
-        if (event.getInventory().getHolder() instanceof AbstractMenu) {
+        if (event.getInventory().getHolder(false) instanceof AbstractMenu) {
             // Vérifier si au moins un des slots affectés par le drag est dans notre GUI
             // Le plus simple est d'annuler si le GUI est un AbstractMenu
             event.setCancelled(true);
@@ -83,7 +83,7 @@ public class InventoryClickListener implements Listener {
             return;
         }
         Player player = (Player) event.getPlayer();
-        InventoryHolder holder = event.getInventory().getHolder();
+        InventoryHolder holder = event.getInventory().getHolder(false);
 
         if (holder instanceof AbstractMenu) {
             // Retirer le menu de la map des menus ouverts quand le joueur le ferme

@@ -87,7 +87,7 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
             // Forcer la fermeture si ce n'est pas déjà fait.
             // Le scheduler est utilisé pour éviter des problèmes de modification d'inventaire pendant un événement d'inventaire.
             Bukkit.getScheduler().runTask(plugin, () -> {
-                if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
+                if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                     viewer.closeInventory();
                 }
             });
@@ -213,7 +213,7 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
     @Override
     public void handleClick(int slot, ItemStack clickedItem, ClickType clickType) {
         if (menuDefinition == null || auctionItem == null) { // Vérifier auctionItem aussi car il est crucial
-            if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
+            if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                 viewer.closeInventory(); // Sécurité
             }
             return;

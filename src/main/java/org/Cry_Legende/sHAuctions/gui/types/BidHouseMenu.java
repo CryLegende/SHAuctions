@@ -68,7 +68,7 @@ public class BidHouseMenu extends AbstractMenu {
     public void initializeItems() {
         if (menuDefinition == null || inventory == null) {
             plugin.getLogger().warning("Menu definition or inventory is null for BidHouseMenu during initializeItems. Viewer: " + viewer.getName());
-            if (viewer.getOpenInventory().getTopInventory().getHolder() == this) {
+            if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                 viewer.closeInventory();
                 viewer.sendMessage(plugin.getMessageManager().getMessage("gui_error_bid_house", false));
             }
