@@ -145,26 +145,6 @@ public final class WantedStore {
         }
     }
 
-    /**
-     * Heure de publication de la recherche la plus récente du joueur encore en base (0 sans recherche) : en mode
-     * réseau, le délai entre deux publications vaut sur tous les serveurs.
-     */
-    public long lastCreated(UUID owner) {
-        try {
-            return with(c -> {
-                try (PreparedStatement ps = c.prepareStatement("SELECT MAX(created_at) FROM " + table + " WHERE owner_uuid = ?")) {
-                    ps.setString(1, owner.toString());
-                    try (ResultSet rs = ps.executeQuery()) {
-                        return rs.next() ? rs.getLong(1) : 0L;
-                    }
-                }
-            });
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Impossible de lire la dernière recherche du joueur", e);
-            return 0L;
-        }
-    }
-
     /** Supprime les recherches expirées ; renvoie le nombre supprimé. */
     public int purgeExpired(long now) {
         try {

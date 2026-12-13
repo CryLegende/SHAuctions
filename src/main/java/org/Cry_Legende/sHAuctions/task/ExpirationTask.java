@@ -11,8 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Échéances de l'HDV. Chaque seconde, sur le fil principal, la tâche compare l'heure à la fin la plus proche des annonces
  * en mémoire : rien d'autre. Quand une annonce est finie, ou toutes les {@code tasks.expiration_check_interval_seconds}
  * au plus tard, un passage est lancé hors du fil principal : règlement en base des annonces finies (enchère remportée,
- * vente invendue), puis, au passage complet, purge des vieux invendus. Un seul passage à la fois ; en mode réseau,
- * seul le serveur meneur règle.
+ * vente invendue), puis, au passage complet, purge des vieux invendus. Un seul passage à la fois.
  * <p>
  * Chaque passage complet (sur tous les serveurs) relit aussi toutes les annonces en mémoire, comme un passage qui laisse
  * en mémoire une annonce finie : une relecture manquée (base indisponible un instant, message réseau perdu) ne laisse

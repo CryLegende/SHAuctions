@@ -6,7 +6,7 @@
 
     <groupId>org.Cry_Legende</groupId>
     <artifactId>SHAuctions</artifactId>
-    <version>2.0.2</version>
+    <version>2.1.0</version>
     <packaging>jar</packaging>
 
     <name>SHAuctions</name>
@@ -127,13 +127,6 @@
             <groupId>org.Cry_Legende</groupId>
             <artifactId>SHLogs</artifactId>
             <version>2.0</version>
-            <scope>provided</scope>
-        </dependency>
-        <!-- Mode réseau : SHNetwork est facultatif, seule la classe ShNetworkBus s'en sert -->
-        <dependency>
-            <groupId>org.Cry_Legende</groupId>
-            <artifactId>SHNetwork</artifactId>
-            <version>1.0</version>
             <scope>provided</scope>
         </dependency>
         <!-- Chargés par Paper (libraries: de plugin.yml) : le serveur n'embarque que les pilotes MySQL et SQLite -->

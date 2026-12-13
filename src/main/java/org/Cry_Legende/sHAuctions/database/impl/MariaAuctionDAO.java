@@ -22,7 +22,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Annonces en MariaDB (mode réseau). Les lectures ignorent les annonces réservées ({@code claim_token} posé) :
+ * Annonces en MariaDB. Les lectures ignorent les annonces réservées ({@code claim_token} posé) :
  * une annonce en cours d'achat ou de mise en vente n'est visible nulle part.
  *
  * <p>Les opérations qui déplacent de l'argent ou un objet sont des transactions qui verrouillent la ligne
@@ -108,7 +108,7 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     @Override
     public boolean updateHighestBid(long id, double bid, UUID bidderUuid, String bidderName) {
-        // En mode réseau, une mise passe par placeBid (transaction) ; cette écriture garde la même garde que SQLite.
+        // Une mise passe par placeBid (transaction) ; cette écriture garde la même garde que SQLite.
         String sql = "UPDATE " + T + " SET highest_bid = ?, highest_bidder_uuid = ?, highest_bidder_name = ? "
             + "WHERE id = ? AND type = 'BID' AND " + VISIBLE + " AND expire_timestamp > ? AND (highest_bid IS NULL OR highest_bid < ?)";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {

@@ -23,7 +23,6 @@ import org.Cry_Legende.sHAuctions.manager.SharedFlows;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
 import org.Cry_Legende.sHAuctions.network.LocalBus;
 import org.Cry_Legende.sHAuctions.network.NetBus;
-import org.Cry_Legende.sHAuctions.network.ShNetworkBus;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionManager;
 import org.Cry_Legende.sHAuctions.task.ExpirationTask;
 import org.Cry_Legende.sHAuctions.task.RealTimeLoreUpdateTask;
@@ -64,7 +63,7 @@ public class SHAuctions extends JavaPlugin {
     private ExpirationTask expirationTask;
     private MenuRefreshListener menuRefreshListener;
     private RealTimeLoreUpdateTask realTimeLoreUpdateTask;
-    // Mode réseau (SHNetwork présent) : base MariaDB commune, échéances sur le serveur meneur ; null sinon
+    // Flux de l'HDV : la base MariaDB décide
     private SharedFlows sharedFlows;
     // Enchères du serveur (planning, lots, règlement)
     private ServerAuctionManager serverAuctions;
@@ -104,20 +103,8 @@ public class SHAuctions extends JavaPlugin {
         }
 
         databaseManager = new DatabaseManager(this);
-        NetBus bus;
-        boolean network = networkWanted();
-        String section = network ? "reseau.base-de-donnees." : "base-de-donnees.";
-        if (network) {
-            try {
-                bus = ShNetworkBus.open();
-            } catch (RuntimeException | LinkageError e) {
-                getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable : HDV désactivé sur ce serveur.", e);
-                getServer().getPluginManager().disablePlugin(this);
-                return;
-            }
-        } else {
-            bus = new LocalBus();
-        }
+        NetBus bus = new LocalBus();
+        String section = "base-de-donnees.";
         String password = configManager.getString(section + "mot-de-passe", "");
         if ("CHANGE_ME".equals(password)) {
             getLogger().severe(section + "mot-de-passe n'est pas renseigné dans config.yml : HDV désactivé sur ce serveur.");
@@ -130,12 +117,9 @@ public class SHAuctions extends JavaPlugin {
             configManager.getString(section + "utilisateur", ""),
             password,
             Math.max(500, configManager.getInt(section + "delai-ms", 3000)),
-            bus.serverName(), network)) {
+            bus.serverName())) {
             getServer().getPluginManager().disablePlugin(this);
             return;
-        }
-        if (network) {
-            getLogger().info("SHNetwork détecté : hôtel des ventes commun à tout le réseau (MariaDB).");
         }
 
         permissionManager = new PermissionManager(this);
@@ -144,9 +128,8 @@ public class SHAuctions extends JavaPlugin {
         auctionManager = new AuctionManager(this);
         wantedManager = new org.Cry_Legende.sHAuctions.wanted.WantedManager(this);
         serverAuctions = new ServerAuctionManager(this);
-        // Mêmes flux seul ou en réseau : c'est la base qui décide (seul, le bus est local)
-        sharedFlows = new SharedFlows(this, auctionManager, bus, databaseManager.getSharedAuctions(),
-            configManager.getString("reseau.canal", "shauctions"));
+        // C'est la base qui décide (le bus est local)
+        sharedFlows = new SharedFlows(this, auctionManager, bus, databaseManager.getSharedAuctions(), "shauctions");
         auctionManager.setShared(sharedFlows);
 
         try {
@@ -287,13 +270,8 @@ public class SHAuctions extends JavaPlugin {
         return true;
     }
 
-    /** Mode réseau voulu : SHNetwork chargé et {@code reseau.actif} vrai (par défaut). */
-    private boolean networkWanted() {
-        return configManager.getBoolean("reseau.actif", true) && getServer().getPluginManager().isPluginEnabled("SHNetwork");
-    }
-
     /**
-     * Vrai si ce serveur règle les échéances : toujours sur un serveur seul, seulement le meneur en mode réseau.
+     * Vrai si ce serveur règle les échéances.
      */
     public boolean isExpiryOwner() {
         return sharedFlows == null || sharedFlows.isExpiryOwner();
@@ -377,7 +355,7 @@ public class SHAuctions extends JavaPlugin {
         return serverAuctions;
     }
 
-    /** Flux de l'HDV (achats, mises, annulations, échéances), seul ou en réseau. */
+    /** Flux de l'HDV (achats, mises, annulations, échéances). */
     public SharedFlows getSharedFlows() {
         return sharedFlows;
     }

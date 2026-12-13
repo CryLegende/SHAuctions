@@ -12,7 +12,7 @@ reload_failure: '&7&l« &c&lSH &8&l» &7Erreur lors du rechargement de la config
   &cVérifiez la console&7.'
 reload_file_error: '&7&l« &c&lSH &8&l» &cRechargement annulé&7 : &c%file% &7est illisible &8(&7%error%&8)&7.
   L''ancienne configuration reste en place.'
-reload_restart_note: '&7&l« &e&lSH &8&l» &7Les sections &ereseau&7, &edatabase&7 et &eeconomy.use_vault&7 de config.yml
+reload_restart_note: '&7&l« &e&lSH &8&l» &7Les sections &edatabase&7 et &eeconomy.use_vault&7 de config.yml
   demandent un &eredémarrage&7.'
 no_permission: '&7&l« &c&lSH &8&l» &7Vous n''avez pas la permission d''exécuter cette
   commande.'

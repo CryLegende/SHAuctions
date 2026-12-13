@@ -18,7 +18,7 @@ import java.util.function.BinaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Historique des ventes en MariaDB (mode réseau). Mêmes requêtes que la version SQLite. */
+/** Historique des ventes en MariaDB. Mêmes requêtes que la version SQLite. */
 public class MariaSoldItemDAO implements SoldItemDAO {
 
     private static final String T = SharedDatabase.SOLD;

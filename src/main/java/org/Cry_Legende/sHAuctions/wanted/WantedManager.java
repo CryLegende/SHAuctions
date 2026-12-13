@@ -174,7 +174,6 @@ public final class WantedManager {
         boolean staff = isStaff(player);
         long cooldown = config().getLong("recherches.delai-secondes", 30);
         long hours = Math.max(1, config().getLong("recherches.duree-heures", 72));
-        boolean network = plugin.getDatabaseManager().isShared();
         Fils fils = plugin.getFils();
         fils.flux(() -> {
             long now = now();
@@ -183,13 +182,6 @@ public final class WantedManager {
                 return;
             }
             Long last = lastCreate.get(uuid);
-            if (network && !staff) {
-                // Mode réseau : une publication faite sur un autre serveur compte aussi
-                long elsewhere = store.lastCreated(uuid);
-                if (elsewhere > 0 && (last == null || elsewhere > last)) {
-                    last = elsewhere;
-                }
-            }
             if (last != null && now - last < cooldown && !staff) {
                 long wait = cooldown - (now - last);
                 fils.principal(() -> send(player, "recherche_attendre", Map.of("secondes", String.valueOf(wait))));

@@ -6,8 +6,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Ce dont l'HDV en réseau a besoin de SHNetwork. Seule {@link ShNetworkBus} connaît SHNetwork : sans lui, aucune
- * classe qui touche à son API n'est chargée.
+ * Ce dont les flux de l'HDV ont besoin pour prévenir les autres serveurs et désigner celui qui règle les échéances.
+ * Seul {@link LocalBus} l'implémente : il n'y a personne à prévenir ailleurs.
  */
 public interface NetBus {
 

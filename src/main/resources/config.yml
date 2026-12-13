@@ -26,7 +26,7 @@
 #  ----------------------------------------------------------------------------
 #   /shauctions reload           Recharge config.yml, messages.yml et les 8 menus/*.yml. Un fichier illisible
 #                                ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des
-#                                échéances. Les sections base-de-donnees, reseau, database et economy.use_vault
+#                                échéances. Les sections base-de-donnees, database et economy.use_vault
 #                                demandent un redémarrage. Les données (ventes, invendus, historique, recherches) ne sont
 #                                jamais touchées. (/hdv reload reste accepté.)
 #   /shauctions info <joueur>    Ventes, enchères, invendus et ventes terminées d'un joueur, avec ses limites
@@ -93,7 +93,7 @@
 # Base de l'HDV : MariaDB (tables shauctions_*, créées au premier démarrage). Annonces en cours gardées en mémoire, rien
 # n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé sur ce
 # serveur ; de même si elle a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur (database.filename)
-# est encore là. Demande un redémarrage. En mode réseau, c'est reseau.base-de-donnees qui sert.
+# est encore là. Demande un redémarrage.
 base-de-donnees:
   url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
   utilisateur: Serveur
@@ -106,25 +106,6 @@ base-de-donnees:
 # reste tel quel.
 database:
   filename: shauctions.db
-
-# Mode réseau : avec SHNetwork, un seul hôtel des ventes pour tous les serveurs du réseau. Annonces, ventes,
-# invendus et recherches sont dans MariaDB ; un achat, une mise, une annulation ou une échéance n'est réglé que par
-# un seul serveur, et un joueur connecté sur un autre serveur reçoit quand même ses avis (surenchère, vente...).
-# Les échéances ne tournent que sur un serveur à la fois (le meneur).
-# Sans SHNetwork, cette section ne sert pas : l'HDV utilise base-de-donnees.
-reseau:
-  actif: true
-  # Canal du bus SHNetwork : avis aux joueurs, annonces d'enchères, rafraîchissement des menus ouverts
-  canal: shauctions
-  # Base MariaDB commune (tables shauctions_*). Au premier démarrage en mode réseau, l'ancienne base SQLite de ce serveur
-  # y est reprise une fois pour tout le réseau (le premier serveur qui démarre) ; celle des autres serveurs reste telle
-  # quelle. Si cette base est injoignable, l'HDV se désactive sur ce serveur.
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: shauctions
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes
-    delai-ms: 3000
 
 # Économie (via Vault)
 economy:
@@ -196,8 +177,6 @@ bids:
 # le changent pas. Une enchère dont l'heure passe serveur éteint est lancée au démarrage si sa plage n'est pas finie.
 # Changer ces réglages refait la suite de la semaine (ce qui a déjà été lancé aujourd'hui compte dans le jour).
 # Si l'écart minimal ne laisse pas la place d'en mettre autant dans un jour, ce jour en reçoit moins.
-# Mode réseau : seul le serveur où actif vaut true tient le planning et lance les enchères ; tous les serveurs les
-# affichent, prennent les mises et peuvent les régler.
 encheres-serveur:
   actif: false
   # Nom du vendeur affiché dans l'HDV et dans les annonces

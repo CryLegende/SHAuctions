@@ -67,7 +67,7 @@ public class MenuRefreshListener implements Listener {
     }
 
     /**
-     * Mode réseau : une annonce a changé sur un autre serveur ({@code listed}, {@code bid}, {@code removed}). Les menus
+     * Une annonce a changé sur un autre serveur ({@code listed}, {@code bid}, {@code removed}). Les menus
      * ouverts ici se rafraîchissent comme pour un changement local.
      */
     public void refreshFromNetwork(String kind, long auctionId, UUID sellerUuid, UUID buyerUuid) {

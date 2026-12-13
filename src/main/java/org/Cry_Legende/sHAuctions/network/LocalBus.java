@@ -6,8 +6,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Bus d'un serveur seul (sans SHNetwork) : personne à prévenir ailleurs, et ce serveur règle toujours les échéances.
- * Les flux de l'HDV sont ainsi les mêmes, seul ou en réseau.
+ * Bus du serveur : personne à prévenir ailleurs, et ce serveur règle toujours les échéances.
  */
 public final class LocalBus implements NetBus {
 

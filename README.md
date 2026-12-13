@@ -33,16 +33,15 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 
 - **Annonces comme celles d'un joueur** : vendeur affiché `vendeur` (SkyHand). Enchères : mises au dialogue ou au chat, remboursement du surenchéri, anti-snipe, écart minimal entre deux mises propre à chaque lot (`increment-min`). Ventes : un seul exemplaire au prix fixe `prix`, achat par la page Ventes comme toute vente directe ; la vente disparaît une fois achetée ou à la fin de sa durée.
 - **Argent retiré du jeu** : l'offre gagnante ou le prix payé n'est versé à personne.
-- **Lot remis par commandes** : les `commandes` du lot sont lancées par la console pour le joueur (`%player%`). Joueur connecté avec une place libre : tout de suite. Hors ligne (enchère) ou inventaire plein : le lot part dans ses invendus (signalés à la connexion, `/hdv expired`) et les commandes sont lancées quand il le récupère. L'objet affiché dans l'HDV n'est jamais donné. L'objet porte son lot (id, type, commandes, incrément) : un reload qui change les lots ne touche pas une annonce en cours, et en mode réseau n'importe quel serveur sait la régler.
+- **Lot remis par commandes** : les `commandes` du lot sont lancées par la console pour le joueur (`%player%`). Joueur connecté avec une place libre : tout de suite. Hors ligne (enchère) ou inventaire plein : le lot part dans ses invendus (signalés à la connexion, `/hdv expired`) et les commandes sont lancées quand il le récupère. L'objet affiché dans l'HDV n'est jamais donné. L'objet porte son lot (id, type, commandes, incrément) : un reload qui change les lots ne touche pas une annonce en cours.
 - **Sans offre / sans acheteur** : l'annonce disparaît, rien ne bouge.
 - **Planning** : chaque lundi 00:00 (heure du serveur), chaque jour de la semaine reçoit entre `par-jour.min` et `par-jour.max` enchères et autant de ventes, à des heures tirées dans la `plage-horaire` (une par tranche égale de la plage), avec `ecart-minimal-minutes` entre deux débuts ; les ventes gardent aussi leur écart avec les enchères. Durées tirées dans `duree-minutes`. Le jour de la mise en route reçoit sa part au prorata. Le planning est gardé dans `plugins/SHAuctions/encheres-serveur.yml` : les redémarrages ne le changent pas ; une annonce dont l'heure passe serveur éteint est lancée au démarrage si sa plage n'est pas finie, sinon notée manquée. Changer les réglages refait la suite de la semaine. Si l'écart minimal ne laisse pas la place d'en mettre autant dans un jour, ce jour en reçoit moins.
 - **Tirage des lots** : au prorata de `poids` (0 = jamais tiré, lançable à la main). Un lot lancé (enchère ou vente) depuis moins de `repetition-minimale-heures` (24 par défaut) n'est pas retiré, sauf s'il ne reste aucun autre lot tirable. La config fournie ne porte que quelques lots d'exemple.
-- **Annonces** : chaque nouvelle enchère (`server_auction_start`, cliquable : ouvre `/hdv encheres`) et chaque nouvelle vente (`server_sale_start`, cliquable : ouvre `/hdv`) sont annoncées à tout le serveur, objet survolable, son `son-annonce` si réglé ; le gagnant d'une enchère aussi (`server_auction_result`). En mode réseau, sur les autres serveurs aussi.
-- **Mode réseau** : seul le serveur où `actif` vaut `true` tient le planning et lance les annonces de ce type ; tous les affichent, prennent mises et achats, le serveur meneur règle les échéances.
+- **Annonces** : chaque nouvelle enchère (`server_auction_start`, cliquable : ouvre `/hdv encheres`) et chaque nouvelle vente (`server_sale_start`, cliquable : ouvre `/hdv`) sont annoncées à tout le serveur, objet survolable, son `son-annonce` si réglé ; le gagnant d'une enchère aussi (`server_auction_result`).
 
 ## Stockage et échanges
 
-- **Base MariaDB** (`base-de-donnees`, ou `reseau.base-de-donnees` en mode réseau) : tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises) et `shauctions_state`, créées au premier démarrage. Base injoignable au démarrage, ou base qui a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur est encore là : l'HDV reste fermé sur ce serveur.
+- **Base MariaDB** (`base-de-donnees`) : tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises) et `shauctions_state`, créées au premier démarrage. Base injoignable au démarrage, ou base qui a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur est encore là : l'HDV reste fermé sur ce serveur.
 - **Rien en base depuis le fil principal** : les annonces en cours sont gardées en mémoire, objets déjà lus (menus, dialogues, limites) ; l'historique, les invendus et les recherches sont lus juste avant d'ouvrir leur menu. Un achat, une mise, une annulation, une mise en vente, une récupération ou un règlement se déroule hors du fil principal ; seules ses étapes de jeu (argent, inventaire, messages, menus) repassent sur le fil principal. À l'arrêt, les opérations en cours vont au bout avant la fermeture de la base.
 - **Objets** : enregistrés au format de Paper (`ItemStack#serializeAsBytes`, mis à jour par le jeu d'une version à l'autre). Un objet encore à l'ancien format (flux d'objets Java de Bukkit) est converti au démarrage, vérifié à l'identique ; s'il ne peut pas l'être, il reste lisible tel quel. Une vente passée d'une pile plus grande que le jeu n'en enregistre (plus de 99 objets, possible avec l'ancien format) est ramenée à une pile du jeu et garde sa quantité dans son nom d'historique (« Pierre (x1899) »). Une mise en vente d'une pile de plus de 99 objets est refusée avec sa raison.
 - **Ancienne base SQLite** (`database.filename`) : si elle est dans le dossier du plugin, elle est reprise une fois au démarrage, ids compris, chaque objet converti et chaque ligne relue avant de valider ; tout se fait dans une transaction, et en cas d'écart rien n'est écrit et le fichier reste tel quel. Une fois la reprise validée, le fichier est supprimé.
@@ -52,18 +51,9 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 - **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire ; un vendeur parti entre-temps garde son objet.
 - **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console pour une vérification à la main.
 
-## Mode réseau (plusieurs Opale)
-
-Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), un seul hôtel des ventes sert tous les serveurs du réseau, sur la base commune `reseau.base-de-donnees`. Sans SHNetwork, le plugin tourne seul sur `base-de-donnees`, avec les mêmes commandes et les mêmes messages.
-
-- **Une seule fois** : réservations, mises et règlements décident en base, comme sur un serveur seul ; c'est le serveur qui gagne la transaction qui agit.
-- **Joueur sur un autre serveur** : surenchère, vente, enchère remportée, remboursement et annulation staff lui sont annoncés par le bus (`reseau.canal`). Les annonces d'enchères et le rafraîchissement des menus ouverts passent par le même canal. Un objet gagné par un joueur connecté sur un autre serveur que le meneur va dans ses invendus (`/hdv expired`).
-- **Échéances** : réglées par un seul serveur, le meneur (`leader` SHNetwork, tâche `shauctions-echeances`).
-- **Ancienne base SQLite** : seul le premier serveur démarré la reprend ; celle des autres reste telle quelle.
-
 ## Dépendances
 
-- Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console), `SHNetwork` (mode réseau)
+- Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console)
 - Base MariaDB (section `base-de-donnees`)
 - Bibliothèques chargées par Paper (`libraries:`) : HikariCP et le pilote MariaDB
 
@@ -72,7 +62,7 @@ Avec **SHNetwork** chargé et `reseau.actif: true` (par défaut), un seul hôtel
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
 | `/hdv` | `/ah`, `/auctionhouse` | Ouvre l'hôtel des ventes. Sous-commandes joueur : `sell`, `bid`, `encheres` (page Enchères), `history`, `expired`, `ownsales`, `recherche`. | `shauctions.use` |
-| `/shauctions reload` | — | Recharge `config.yml`, `messages.yml` et les menus. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des échéances. Les sections `reseau`, `database` et `economy.use_vault` demandent un redémarrage ; les données ne sont jamais touchées. | `shauctions.admin.reload` |
+| `/shauctions reload` | — | Recharge `config.yml`, `messages.yml` et les menus. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des échéances. Les sections `database` et `economy.use_vault` demandent un redémarrage ; les données ne sont jamais touchées. | `shauctions.admin.reload` |
 | `/shauctions info <joueur>` | — | Ventes, enchères, invendus et ventes terminées d'un joueur, avec ses limites s'il est connecté. | `shauctions.admin.info` |
 | `/shauctions plan` | — | Planning de la semaine des enchères et ventes du serveur : date, type, durée, état (prévue, lancée et lot, retirée, manquée). | `shauctions.admin.plan` |
 | `/shauctions launch [vente] <lot\|random> [durée]` | — | Lance tout de suite une enchère du serveur (une vente avec `vente`) sur ce lot, hors planning (durée : `2m`, `1h30m`, `3` = 3 h ; sans durée, tirée dans `duree-minutes` de la section). | `shauctions.admin.launch` |
@@ -121,7 +111,7 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHAuctions/
-├── <a href="src/main/resources/config.yml">config.yml</a>        sections encheres-serveur et ventes-serveur (planning, lots), dialogues.actif, dialogues.min-protocol (771 = 1.21.6), dialogues.expiration-secondes, dialogues.aveugler-pendant-dialogues, section logs (fichier et format de chaque ligne SHLogs), section reseau (mode réseau avec SHNetwork)
+├── <a href="src/main/resources/config.yml">config.yml</a>        sections encheres-serveur et ventes-serveur (planning, lots), dialogues.actif, dialogues.min-protocol (771 = 1.21.6), dialogues.expiration-secondes, dialogues.aveugler-pendant-dialogues, section logs (fichier et format de chaque ligne SHLogs)
 ├── encheres-serveur.yml  planning de la semaine des enchères et ventes du serveur (écrit par le plugin)
 ├── <a href="src/main/resources/messages.yml">messages.yml</a>      messages server_* (enchères et ventes du serveur), section dialogues (titres, champs, boutons, erreurs), messages dialog_* et bid_retry_prompt ; les clés manquantes (dont generic_error_occurred) sont ajoutées au fichier du serveur au premier démarrage
 └── menus/

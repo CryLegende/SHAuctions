@@ -14,8 +14,8 @@ import java.sql.Types;
 import java.util.logging.Logger;
 
 /**
- * Base MariaDB partagée par tous les serveurs en mode réseau (tables {@code shauctions_*}). Chargée seulement en mode
- * réseau : HikariCP et le pilote MariaDB viennent de {@code libraries:} dans plugin.yml.
+ * Base MariaDB de l'HDV (tables {@code shauctions_*}) : HikariCP et le pilote MariaDB viennent de {@code libraries:}
+ * dans plugin.yml.
  *
  * <p>Les annonces portent un jeton de réservation ({@code claim_token}) : une annonce réservée est invisible et ne
  * peut être ni achetée, ni annulée, ni expirée par un autre serveur. C'est la base qui décide qui agit.</p>
@@ -227,8 +227,8 @@ public final class SharedDatabase {
      * identifiants. Chaque objet est converti au format actuel et vérifié ; un objet que la conversion ne rend pas à
      * l'identique garde son ancien enregistrement (toujours lisible). Avant de valider, chaque ligne copiée est relue et
      * comparée à l'originale. Tout se fait dans une transaction : au moindre écart, rien n'est écrit, et le fichier SQLite
-     * n'est jamais modifié. Le drapeau {@code import_sqlite} est posé dans la même transaction : en mode réseau, seul le
-     * premier serveur importe.
+     * n'est jamais modifié. Le drapeau {@code import_sqlite} est posé dans la même transaction : une base déjà reprise
+     * n'est pas reprise une seconde fois.
      *
      * @return le bilan, ou null si l'importation avait déjà été faite
      */
@@ -387,7 +387,7 @@ public final class SharedDatabase {
     }
 
     /**
-     * Convertit au format actuel les objets encore à l'ancien format dans la base MariaDB (base du mode réseau remplie par
+     * Convertit au format actuel les objets encore à l'ancien format dans la base MariaDB (remplie par
      * une version précédente). Chaque objet est vérifié avant d'être écrit, et la ligne n'est réécrite que si elle n'a pas
      * changé entre-temps. Un objet que la conversion ne rend pas à l'identique reste à l'ancien format (toujours lisible).
      *

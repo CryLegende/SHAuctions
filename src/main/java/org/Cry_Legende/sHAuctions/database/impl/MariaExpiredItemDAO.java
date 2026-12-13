@@ -20,7 +20,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Invendus en MariaDB (mode réseau). Récupérer un objet reste un UPDATE conditionnel ({@code claimed = 0}) : un seul
+ * Invendus en MariaDB. Récupérer un objet reste un UPDATE conditionnel ({@code claimed = 0}) : un seul
  * serveur peut le donner, même si le joueur clique sur deux serveurs à la suite.
  */
 public class MariaExpiredItemDAO implements ExpiredItemDAO {

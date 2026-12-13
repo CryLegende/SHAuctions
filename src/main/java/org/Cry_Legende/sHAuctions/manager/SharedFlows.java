@@ -38,7 +38,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
- * Les opérations de l'HDV, sur un serveur seul comme en réseau : c'est la base MariaDB qui décide.
+ * Les opérations de l'HDV : c'est la base MariaDB qui décide.
  *
  * <ul>
  *   <li><b>Achat</b> : l'annonce est d'abord réservée (UPDATE conditionnel, un seul acheteur et un seul serveur
@@ -47,8 +47,7 @@ import java.util.logging.Level;
  *   <li><b>Mise</b> : l'argent est mis de côté, puis une transaction verrouille l'enchère, revérifie tout et rend
  *   l'enchérisseur qu'elle remplace : c'est lui, et lui seul, qui est remboursé.</li>
  *   <li><b>Annulation</b> et <b>échéance</b> : transaction qui verrouille, supprime et range l'objet ; le
- *   remboursement ou le paiement se calcule sur la ligne verrouillée. En réseau, les échéances ne tournent que sur le
- *   serveur meneur.</li>
+ *   remboursement ou le paiement se calcule sur la ligne verrouillée.</li>
  *   <li><b>Joueur sur un autre serveur</b> : les avis (surenchère, vente, enchère gagnée, annulation) lui sont envoyés
  *   par le bus ; les menus ouverts partout se rafraîchissent.</li>
  * </ul>
@@ -97,7 +96,7 @@ public final class SharedFlows {
         }
     }
 
-    /** Vrai si ce serveur règle les échéances (toujours seul, le meneur en réseau). */
+    /** Vrai si ce serveur règle les échéances. */
     public boolean isExpiryOwner() {
         NetBus.Leader current = leader;
         return current != null && current.isLeader();

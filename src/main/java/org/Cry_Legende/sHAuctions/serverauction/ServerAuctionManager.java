@@ -500,7 +500,7 @@ public final class ServerAuctionManager {
         }
     }
 
-    /** Annonce le gagnant d'une enchère du serveur à ce serveur et, en mode réseau, aux autres. */
+    /** Annonce le gagnant d'une enchère du serveur à ce serveur et aux autres. */
     public void announceResult(String winner, ItemStack item, double price) {
         Map<String, String> ph = new HashMap<>();
         ph.put("player", winner);
