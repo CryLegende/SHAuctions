@@ -22,6 +22,9 @@ public final class SerializationUtil {
     /** Début en Base64 d'un flux d'objets Java (octets AC ED 00 05). */
     private static final String LEGACY_PREFIX = "rO0";
 
+    /** Quantité maximale d'une pile enregistrable : la limite du composant « count » de Minecraft. */
+    public static final int MAX_AMOUNT = 99;
+
     private static Logger logger;
 
     private SerializationUtil() {
@@ -40,6 +43,36 @@ public final class SerializationUtil {
             return Base64.getEncoder().encodeToString(itemStack.serializeAsBytes());
         } catch (RuntimeException e) {
             log("Objet non enregistrable : " + itemStack.getType(), e);
+            return null;
+        }
+    }
+
+    /** Pile d'un ancien enregistrement ramenée à une taille enregistrable, avec la quantité qu'elle avait. */
+    public record Capped(String serialized, int originalAmount) {
+    }
+
+    /**
+     * Ancien objet dont la quantité dépasse {@value #MAX_AMOUNT} (le format d'avant acceptait n'importe quel entier, par
+     * exemple une pile de 1 899 pierres) : même objet, à la taille d'une pile du jeu, vérifié à la relecture. La quantité
+     * d'origine est rendue à part pour que l'appelant la garde ailleurs.
+     *
+     * @return null si l'objet est illisible, si sa quantité est déjà enregistrable ou si la relecture diffère
+     */
+    public static Capped convertLegacyCapped(String encoded) {
+        ItemStack old = readLegacy(encoded);
+        if (old == null || old.getAmount() <= MAX_AMOUNT) {
+            return null;
+        }
+        ItemStack pile = old.clone();
+        pile.setAmount(Math.max(1, Math.min(pile.getMaxStackSize(), MAX_AMOUNT)));
+        String converted = serializeItemStack(pile);
+        if (converted == null) {
+            return null;
+        }
+        try {
+            return pile.equals(ItemStack.deserializeBytes(Base64.getDecoder().decode(converted)))
+                ? new Capped(converted, old.getAmount()) : null;
+        } catch (RuntimeException e) {
             return null;
         }
     }

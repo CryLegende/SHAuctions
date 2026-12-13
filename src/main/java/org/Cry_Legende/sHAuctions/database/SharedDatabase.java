@@ -405,9 +405,30 @@ public final class SharedDatabase {
                         todo.add(new Object[]{rs.getLong(1), rs.getString(2)});
                     }
                 }
-                try (PreparedStatement ps = c.prepareStatement("UPDATE " + table + " SET item_serialized = ? WHERE id = ? AND item_serialized = ?")) {
+                try (PreparedStatement ps = c.prepareStatement("UPDATE " + table + " SET item_serialized = ? WHERE id = ? AND item_serialized = ?");
+                     PreparedStatement history = c.prepareStatement("UPDATE " + table + " SET item_serialized = ?, item_name = CONCAT(item_name, ?) "
+                         + "WHERE id = ? AND item_serialized = ?")) {
                     for (Object[] row : todo) {
                         String now = org.Cry_Legende.sHAuctions.util.SerializationUtil.convertLegacy((String) row[1]);
+                        if (now == null && SOLD.equals(table)) {
+                            // Vente passée d'une pile plus grande que le jeu n'en enregistre (ancien format, ex. 1 899 pierres) :
+                            // l'historique garde la pile à la taille du jeu et la quantité vendue dans le nom, rien d'autre ne change
+                            org.Cry_Legende.sHAuctions.util.SerializationUtil.Capped capped =
+                                org.Cry_Legende.sHAuctions.util.SerializationUtil.convertLegacyCapped((String) row[1]);
+                            if (capped != null) {
+                                history.setString(1, capped.serialized());
+                                history.setString(2, " (x" + capped.originalAmount() + ")");
+                                history.setLong(3, (Long) row[0]);
+                                history.setString(4, (String) row[1]);
+                                int done = history.executeUpdate();
+                                converted += done;
+                                if (done > 0) {
+                                    logger.info("Vente passée #" + row[0] + " : pile de " + capped.originalAmount()
+                                        + " ramenée à la taille d'une pile, quantité gardée dans le nom.");
+                                }
+                                continue;
+                            }
+                        }
                         if (now == null) {
                             kept++;
                             continue;

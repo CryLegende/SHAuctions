@@ -313,6 +313,12 @@ public class AuctionManager {
 
     /** L'annonce part en base (fil de flux) ; la réponse au joueur revient sur le fil principal. */
     private void list(Player seller, ItemStack itemInHand, double price, long duration, String type) {
+        // Une pile au-dessus de la limite du jeu ne peut pas être enregistrée : refusée ici avec sa raison, objet gardé
+        if (itemInHand.getAmount() > SerializationUtil.MAX_AMOUNT) {
+            messageManager.sendMessage(seller, "generic_error_occurred", Map.of("error_details",
+                messageManager.getMessage("erreurs-detail.pile-trop-grande", false)));
+            return;
+        }
         ItemStack itemToSell = itemInHand.clone();
         UUID uuid = seller.getUniqueId();
         listingsInFlight.merge(uuid, 1, Integer::sum);
