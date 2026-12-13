@@ -41,15 +41,15 @@ import java.util.logging.Level;
  * Les opérations de l'HDV : c'est la base MariaDB qui décide.
  *
  * <ul>
- *   <li><b>Achat</b> : l'annonce est d'abord réservée (UPDATE conditionnel, un seul acheteur et un seul serveur
- *   gagnent), puis l'acheteur paie, le vendeur est payé, et l'annonce est supprimée avec l'écriture de la vente dans une
+ *   <li><b>Achat</b> : l'annonce est d'abord réservée (UPDATE conditionnel, un seul acheteur
+ *   gagne), puis l'acheteur paie, le vendeur est payé, et l'annonce est supprimée avec l'écriture de la vente dans une
  *   seule transaction. Un achat qui échoue en route rend l'argent et libère la réservation.</li>
  *   <li><b>Mise</b> : l'argent est mis de côté, puis une transaction verrouille l'enchère, revérifie tout et rend
  *   l'enchérisseur qu'elle remplace : c'est lui, et lui seul, qui est remboursé.</li>
  *   <li><b>Annulation</b> et <b>échéance</b> : transaction qui verrouille, supprime et range l'objet ; le
  *   remboursement ou le paiement se calcule sur la ligne verrouillée.</li>
- *   <li><b>Joueur sur un autre serveur</b> : les avis (surenchère, vente, enchère gagnée, annulation) lui sont envoyés
- *   par le bus ; les menus ouverts partout se rafraîchissent.</li>
+ *   <li><b>Avis</b> : les avis (surenchère, vente, enchère gagnée, annulation) sont envoyés au joueur
+ *   concerné ; les menus ouverts se rafraîchissent.</li>
  * </ul>
  *
  * <p>Fils : les vérifications de départ se font sur le fil principal, puis l'opération continue sur un fil de flux

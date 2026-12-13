@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * au plus tard, un passage est lancé hors du fil principal : règlement en base des annonces finies (enchère remportée,
  * vente invendue), puis, au passage complet, purge des vieux invendus. Un seul passage à la fois.
  * <p>
- * Chaque passage complet (sur tous les serveurs) relit aussi toutes les annonces en mémoire, comme un passage qui laisse
- * en mémoire une annonce finie : une relecture manquée (base indisponible un instant, message réseau perdu) ne laisse
+ * Chaque passage complet relit aussi toutes les annonces en mémoire, comme un passage qui laisse
+ * en mémoire une annonce finie : une relecture manquée (base indisponible un instant) ne laisse
  * jamais une annonce fantôme dans les menus et les limites, ni un passage relancé toutes les 5 s.
  */
 public class ExpirationTask extends BukkitRunnable {
