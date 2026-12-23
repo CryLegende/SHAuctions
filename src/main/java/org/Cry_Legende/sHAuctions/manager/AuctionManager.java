@@ -60,6 +60,8 @@ public class AuctionManager {
     private final ConcurrentHashMap<UUID, Integer> listingsInFlight = new ConcurrentHashMap<>();
     // Invendus en cours de récupération : un double clic n'en lance pas un second
     private final Set<Long> claimsInFlight = ConcurrentHashMap.newKeySet();
+    // Ventes faites pendant l'absence des vendeurs connectés
+    private final OfflineSalesRecap offlineSales;
     private SharedFlows shared;
 
     public AuctionManager(SHAuctions plugin) {
@@ -72,6 +74,9 @@ public class AuctionManager {
         this.economyProvider = plugin.getEconomyProvider();
         this.permissionManager = plugin.getPermissionManager();
         this.fils = plugin.getFils();
+        // le montant s'écrit par l'économie (Vault), donc sur le fil principal
+        this.offlineSales = new OfflineSalesRecap(soldItemDAO, fils::flux, sales -> fils.principal(() ->
+            messageManager.getMessage(sales.count() == 1 ? "offline_sale_line" : "offline_sales_line", false, placeholders(sales))));
     }
 
     /** Branche les flux de l'HDV (appelé une fois, à l'activation). */
@@ -412,25 +417,47 @@ public class AuctionManager {
         shared.processExpired();
     }
 
+    /** Ventes faites pendant l'absence de chaque vendeur connecté. */
+    public OfflineSalesRecap offlineSales() {
+        return offlineSales;
+    }
+
     /**
-     * Récapitulatif des ventes faites pendant l'absence du vendeur. Accès base : à appeler hors du fil principal.
+     * Connexion d'un vendeur : ses ventes pas encore annoncées sont lues hors du fil principal, puis écrites dans le chat
+     * {@code delayTicks} ticks plus tard si {@code absence.message} le demande.
      */
-    public void notifyOfflineSales(Player player) {
-        SoldItemDAO.OfflineSales sales = soldItemDAO.getOfflineSales(player.getUniqueId());
-        if (sales == null || !player.isOnline() || !soldItemDAO.markOfflineSalesNotified(player.getUniqueId(), sales.lastId())) {
+    public void loadOfflineSales(Player player, long delayTicks) {
+        offlineSales.forget(player.getUniqueId());
+        fils.flux(() -> {
+            if (!offlineSales.load(player.getUniqueId())) {
+                return;
+            }
+            if (!player.isOnline()) {
+                offlineSales.forget(player.getUniqueId());
+            } else if (plugin.isEnabled() && configManager.getBoolean("absence.message", true)) {
+                Bukkit.getScheduler().runTaskLaterAsynchronously(plugin, () -> notifyOfflineSales(player), delayTicks);
+            }
+        });
+    }
+
+    /** Récapitulatif dans le chat. Accès base : à appeler hors du fil principal. */
+    private void notifyOfflineSales(Player player) {
+        SoldItemDAO.OfflineSales sales = player.isOnline() ? offlineSales.announce(player.getUniqueId()) : null;
+        if (sales == null) {
             return;
         }
         fils.plusTard(() -> {
             if (!player.isOnline()) {
                 return;
             }
-            Map<String, String> ph = new HashMap<>();
-            ph.put("count", String.valueOf(sales.count()));
-            ph.put("item_name", sales.lastItem());
-            ph.put("price", economyProvider.formatCurrency(sales.total()));
-            messageManager.sendMessage(player, sales.count() == 1 ? "offline_sale_single" : "offline_sales_recap", ph);
+            messageManager.sendMessage(player, sales.count() == 1 ? "offline_sale_single" : "offline_sales_recap", placeholders(sales));
             playSound(player, configManager.getString("misc.sound_on_sell"));
         });
+    }
+
+    private Map<String, String> placeholders(SoldItemDAO.OfflineSales sales) {
+        return Map.of("count", String.valueOf(sales.count()), "item_name", String.valueOf(sales.lastItem()),
+            "price", economyProvider.formatCurrency(sales.total()));
     }
 
     /**

@@ -51,9 +51,13 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 - **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire ; un vendeur parti entre-temps garde son objet.
 - **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console pour une vérification à la main.
 
+## Ventes pendant l'absence
+
+À sa connexion, un vendeur apprend ce qui s'est vendu pendant son absence (`offline_sales`) : un message dans le chat, ou rien avec `absence.message: false`. La même information se lit dans `%shauctions_absence%` (PlaceholderAPI), en une ligne courte et colorée sans préfixe, vide s'il n'y a rien (textes `offline_sale_line` et `offline_sales_line` de `messages.yml`). Elle est lue en base hors du fil principal à la connexion et gardée jusqu'au départ. Les ventes ne sont notées comme annoncées qu'une fois montrées (message écrit ou placeholder lu) : un vendeur reparti avant de les voir les retrouve à sa connexion suivante.
+
 ## Dépendances
 
-- Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console)
+- Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console), `PlaceholderAPI` (`%shauctions_absence%`)
 - Base MariaDB (section `base-de-donnees`)
 - Bibliothèques chargées par Paper (`libraries:`) : HikariCP et le pilote MariaDB
 

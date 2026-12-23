@@ -12,6 +12,7 @@ import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.economy.EconomyProvider;
 import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
+import org.Cry_Legende.sHAuctions.hook.PapiExpansion;
 import org.Cry_Legende.sHAuctions.listener.ChatInputListener;
 import org.Cry_Legende.sHAuctions.listener.InventoryClickListener;
 import org.Cry_Legende.sHAuctions.listener.PlayerJoinListener;
@@ -69,6 +70,8 @@ public class SHAuctions extends JavaPlugin {
     private ServerAuctionManager serverAuctions;
     // Fil principal et fils des traitements de l'HDV (achats, mises, base)
     private Fils fils;
+    // Retire les placeholders de PlaceholderAPI ; null sans lui
+    private Runnable papi;
 
     @Override
     public void onEnable() {
@@ -169,10 +172,25 @@ public class SHAuctions extends JavaPlugin {
         // lisible tout en divisant par 2 la charge par rapport à 20 ticks.
         realTimeLoreUpdateTask.runTaskTimer(this, 40L, 40L);
 
+        if (pm.isPluginEnabled("PlaceholderAPI")) {
+            try {
+                papi = PapiExpansion.enable(this);
+            } catch (RuntimeException | LinkageError e) {
+                getLogger().log(Level.WARNING, "PlaceholderAPI : placeholder %shauctions_absence% indisponible.", e);
+            }
+        }
     }
 
     @Override
     public void onDisable() {
+        if (papi != null) {
+            try {
+                papi.run();
+            } catch (RuntimeException | LinkageError e) {
+                // PlaceholderAPI déjà parti : ses placeholders aussi
+            }
+            papi = null;
+        }
         if (dialogManager != null) {
             dialogManager.shutdown();
         }

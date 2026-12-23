@@ -79,8 +79,11 @@
 #
 #  PLACEHOLDERS
 #  ----------------------------------------------------------------------------
-#   Ce plugin n'a AUCUNE intégration PlaceholderAPI. Les "placeholders" sont
-#   internes :
+#   PlaceholderAPI (facultatif) :
+#     %shauctions_absence%      Ventes faites pendant l'absence du joueur, en une ligne courte (messages.yml,
+#                               offline_sale_line et offline_sales_line). Vide s'il n'y en a pas. Lues à sa
+#                               connexion, gardées jusqu'à son départ.
+#   Les autres "placeholders" sont internes :
 #     - Menus (fichiers menus/*.yml) : format accolades, ex. {ItemName}, {Price},
 #       {StartingPrice}, {CurrentBid}, {HighestBidder}, {NextMinBid},
 #       {RemainingTime}, {OwnerName}, {CurrencySymbol}, {currentPage}, {totalPages}.
@@ -339,10 +342,15 @@ expired_items:
   notification_delay_ticks_on_join: 60
 
 offline_sales:
-  # Récapitulatif à la connexion des ventes faites pendant l'absence du vendeur.
+  # Récapitulatif à la connexion des ventes faites pendant l'absence du vendeur (message du chat et placeholder).
   notify_on_join: true
-  # Délai après la connexion, en ticks.
+  # Délai du message après la connexion, en ticks.
   notification_delay_ticks_on_join: 80
+
+absence:
+  # true : le récapitulatif des ventes faites pendant l'absence du vendeur s'écrit dans le chat à sa connexion.
+  # false : plus rien dans le chat, il se lit seulement par le placeholder %shauctions_absence%.
+  message: true
 
 # Formatage de la date et de l'heure
 # Utilisez les motifs SimpleDateFormat (https://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html)

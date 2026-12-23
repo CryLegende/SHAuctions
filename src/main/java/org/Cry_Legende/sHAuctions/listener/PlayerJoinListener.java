@@ -9,6 +9,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Collections;
 // import java.util.Map; // Pas utilisé ici
@@ -22,14 +23,18 @@ public class PlayerJoinListener implements Listener {
         this.plugin = plugin;
     }
 
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        plugin.getAuctionManager().offlineSales().forget(event.getPlayer().getUniqueId());
+    }
+
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
 
         if (plugin.getConfigManager().getBoolean("offline_sales.notify_on_join", true)) {
             long salesDelay = Math.max(0L, plugin.getConfigManager().getLong("offline_sales.notification_delay_ticks_on_join", 80L));
-            plugin.getServer().getScheduler().runTaskLaterAsynchronously(plugin,
-                () -> plugin.getAuctionManager().notifyOfflineSales(player), salesDelay);
+            plugin.getAuctionManager().loadOfflineSales(player, salesDelay);
         }
 
         if (!plugin.getConfigManager().getBoolean("expired_items.notify_on_join", true)) {

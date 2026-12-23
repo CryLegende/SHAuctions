@@ -4,7 +4,7 @@ main: org.Cry_Legende.sHAuctions.SHAuctions
 api-version: '1.21'
 author: Cry_Legende
 description: "Hôtel des ventes (/hdv) : ventes directes et enchères, invendus, historique et annulation par le staff."
-softdepend: [Vault, ViaVersion, SHLogs] # Vault : économie (fortement recommandé) ; ViaVersion : version du client pour les dialogues ; SHLogs : journal des actions
+softdepend: [Vault, ViaVersion, SHLogs, PlaceholderAPI] # Vault : économie (fortement recommandé) ; ViaVersion : version du client pour les dialogues ; SHLogs : journal des actions ; PlaceholderAPI : %shauctions_absence%
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 # Base de l'HDV (MariaDB).
 libraries:
