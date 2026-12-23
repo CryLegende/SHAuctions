@@ -27,6 +27,7 @@ public final class SharedDatabase {
     public static final String EXPIRED = "shauctions_expired_items";
     public static final String WANTED = "shauctions_wanted";
     public static final String BIDS = "shauctions_bids";
+    public static final String FOLLOWS = "shauctions_follows";
     private static final String STATE = "shauctions_state";
 
     private final Logger logger;
@@ -150,6 +151,20 @@ public final class SharedDatabase {
                 + "k VARCHAR(64) NOT NULL,"
                 + "v VARCHAR(255) NULL,"
                 + "PRIMARY KEY (k)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+        }
+    }
+
+    /**
+     * Crée la table des enchères suivies. À part des autres : sans elle, les suivis ne tiennent que jusqu'au redémarrage, mais
+     * l'HDV fonctionne.
+     */
+    public void createFollows() throws SQLException {
+        try (Connection c = getConnection(); Statement st = c.createStatement()) {
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + FOLLOWS + " ("
+                + "auction_id BIGINT NOT NULL,"
+                + "player_uuid CHAR(36) NOT NULL,"
+                + "PRIMARY KEY (auction_id, player_uuid)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
         }
     }

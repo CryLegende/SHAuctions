@@ -65,12 +65,25 @@ items:
   '8': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '51':
-    material: GRAY_STAINED_GLASS_PANE
-    name: " "
+  # Bouton « Vendre l'objet en main » : ouvre la fenêtre de mise en vente
+  '47':
+    material: EMERALD
+    name: "&aVendre l'objet en main"
+    lore:
+      - ""
+      - "&8&l« &7Voyez son &aprix le plus bas &7et ses"
+      - "&adernières ventes&7, puis fixez le vôtre &8&l»"
+      - ""
+      - "&7&o(( &a&oCliquez pour le mettre en vente &7&o))"
     action:
-      type: FILLER
+      type: OPEN_SELL_WINDOW
+  # Bouton de tri : un clic passe des plus récentes aux moins chères à l'unité, et retour. Son nom et sa description, selon
+  # le tri en cours, sont dans messages.yml (tri_recent_*, tri_prix_*)
+  '51':
+    material: HOPPER
+    name: "&eTri"
+    action:
+      type: TOGGLE_SORT
   # Bouton « Vos recherches » : vos demandes en cours, un clic pour annuler
   '36':
     material: NAME_TAG

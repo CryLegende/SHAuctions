@@ -42,12 +42,12 @@ public class SellCommand implements SubCommand {
 
     @Override
     public String getDescription() {
-        return "Met en vente l'item que vous tenez en main.";
+        return "Met en vente l'item que vous tenez en main (sans prix : fenêtre avec les prix du même objet).";
     }
 
     @Override
     public String getUsage() {
-        return "<prix> [durée]";
+        return "[prix] [durée]";
     }
 
     @Override
@@ -65,7 +65,7 @@ public class SellCommand implements SubCommand {
         Player player = (Player) sender; // Garanti par isPlayerOnly() et la vérification dans AuctionCommand
 
         if (args.length < 1) {
-            messageManager.sendMessage(player, "sell_usage"); // "Usage: /hdv sell <prix> [durée_optionnelle]"
+            plugin.getFenetreVente().ouvrir(player);
             return;
         }
 

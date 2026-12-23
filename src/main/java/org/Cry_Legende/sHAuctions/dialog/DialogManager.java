@@ -9,7 +9,6 @@ import io.papermc.paper.registry.data.dialog.input.DialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHAuctions.DialogBlindness;
 import org.Cry_Legende.sHAuctions.SHAuctions;
@@ -67,8 +66,6 @@ public final class DialogManager {
     private static final long DEFAULT_TTL_SECONDS = 300L;
 
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder()
-            .character('&').hexColors().build();
     // Noms d'objets : codes section (§) et couleurs hexadécimales « §x§R§R§G§G§B§B ».
     private static final LegacyComponentSerializer SECTION = LegacyComponentSerializer.builder()
             .character('§').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
@@ -191,16 +188,16 @@ public final class DialogManager {
         List<DialogBody> body = new ArrayList<>();
         String title = messages.getRaw(base + "titre", "");
         if (!title.isBlank()) {
-            body.add(DialogBody.plainMessage(render(title, placeholders), WIDTH));
+            body.add(DialogBody.plainMessage(MessageManager.render(title, placeholders), WIDTH));
         }
         if (error != null) {
             body.add(DialogBody.plainMessage(error, WIDTH));
         }
         for (String line : messages.getRawList(base + "corps")) {
-            body.add(DialogBody.plainMessage(render(line, placeholders), WIDTH));
+            body.add(DialogBody.plainMessage(MessageManager.render(line, placeholders), WIDTH));
         }
 
-        DialogInput input = DialogInput.text(state.kind().input, render(messages.getRaw(base + "champ", ""), placeholders))
+        DialogInput input = DialogInput.text(state.kind().input, MessageManager.render(messages.getRaw(base + "champ", ""), placeholders))
                 .width(WIDTH)
                 .maxLength(state.kind().maxLength)
                 .initial(prefill == null ? "" : prefill)
@@ -222,7 +219,7 @@ public final class DialogManager {
 
     private ActionButton button(String label, Pending state, String action, Map<String, Component> placeholders) {
         Key key = Key.key(NAMESPACE, state.kind().id + "/" + state.token() + "/" + action);
-        return ActionButton.builder(render(label, placeholders))
+        return ActionButton.builder(MessageManager.render(label, placeholders))
                 .width(BUTTON_WIDTH)
                 .action(DialogAction.customClick(key, null))
                 .build();
@@ -251,18 +248,6 @@ public final class DialogManager {
 
     private String itemName(ItemStack stack) {
         return plugin.getAuctionManager().getItemNameForMessage(stack);
-    }
-
-    /** Texte de messages.yml (codes &amp; et &amp;#RRGGBB) dont les %variables% sont remplacées par des composants. */
-    private static Component render(String template, Map<String, Component> placeholders) {
-        Component out = LEGACY.deserialize(template == null ? "" : template);
-        for (Map.Entry<String, Component> entry : placeholders.entrySet()) {
-            out = out.replaceText(TextReplacementConfig.builder()
-                    .matchLiteral("%" + entry.getKey() + "%")
-                    .replacement(entry.getValue())
-                    .build());
-        }
-        return out;
     }
 
     private static String newToken() {
@@ -401,7 +386,7 @@ public final class DialogManager {
 
     /** Saisie refusée avant tout traitement : on réaffiche le dialogue avec l'erreur, sans perdre ce que le joueur a tapé. */
     private void retry(Player player, AuctionItem live, Kind kind, String errorPath, String typed) {
-        Component error = render(plugin.getMessageManager().getRaw(errorPath, "&cSaisie invalide."), placeholders(live));
+        Component error = MessageManager.render(plugin.getMessageManager().getRaw(errorPath, "&cSaisie invalide."), placeholders(live));
         if (!open(player, live, kind, false, error, typed.length() > kind.maxLength ? typed.substring(0, kind.maxLength) : typed)) {
             // Impossible de réafficher (client parti, erreur) : on ne laisse pas l'écran d'attente.
             safeClose(player);
@@ -412,7 +397,7 @@ public final class DialogManager {
      * Même lecture du montant qu'au chat (virgule décimale, espaces ignorés, strictement positif), avec en plus le
      * refus de NaN et de l'infini, que le chemin chat laisse passer.
      */
-    static Double parseAmount(String raw) {
+    public static Double parseAmount(String raw) {
         try {
             double value = Double.parseDouble(raw.replace(",", ".").replace(" ", ""));
             if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) {

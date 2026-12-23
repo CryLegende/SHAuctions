@@ -1,13 +1,15 @@
 package org.Cry_Legende.sHAuctions.command.subcommands;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
+import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.List;
 
 /**
- * /hdv encheres : ouvre directement la page Enchères (clic sur l'annonce d'une enchère du serveur).
+ * /hdv encheres : ouvre directement la page Enchères (clic sur l'annonce d'une enchère du serveur). Suivi d'un numéro (clic
+ * sur le message de fin d'une enchère suivie), ouvre la saisie d'une mise sur cette enchère, sinon la page où elle se trouve.
  */
 public class BidsPageCommand implements SubCommand {
 
@@ -54,7 +56,20 @@ public class BidsPageCommand implements SubCommand {
             plugin.getMessageManager().sendMessage(player, "no_permission");
             return;
         }
-        plugin.getGuiManager().openBidHouseMenu(player, 1);
+        if (args.length == 0 || !args[0].matches("\\d{1,18}")) {
+            plugin.getGuiManager().openBidHouseMenu(player, 1);
+            return;
+        }
+        AuctionItem auction = plugin.getDatabaseManager().getAuctionDAO().getAuctionById(Long.parseLong(args[0]));
+        if (auction == null || !auction.isBid()) {
+            plugin.getMessageManager().sendMessage(player, "bid_auction_ended");
+            return;
+        }
+        boolean canBid = !player.getUniqueId().equals(auction.getSellerUuid()) && !player.getUniqueId().equals(auction.getHighestBidderUuid());
+        if (canBid && plugin.getDialogManager() != null && plugin.getDialogManager().openBid(player, auction)) {
+            return;
+        }
+        plugin.getGuiManager().openBidHouseMenuAt(player, auction.getId());
     }
 
     @Override

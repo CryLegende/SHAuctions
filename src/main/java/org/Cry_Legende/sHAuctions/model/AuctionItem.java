@@ -23,6 +23,8 @@ public class AuctionItem {
     // Meilleur enchérisseur actuel (peut être null si aucune offre)
     private UUID highestBidderUuid;
     private String highestBidderName;
+    // Prix d'un seul objet, calculé au premier appel (-1 avant)
+    private volatile double unitPrice = -1;
 
     public static final String TYPE_SALE = "SALE";
     public static final String TYPE_BID = "BID";
@@ -161,6 +163,16 @@ public class AuctionItem {
 
     public double getPrice() {
         return price;
+    }
+
+    /** Prix d'un seul objet de la pile (le prix entier si l'objet est illisible). */
+    public double getUnitPrice() {
+        double unit = unitPrice;
+        if (unit < 0) {
+            ItemStack item = getItemStack();
+            unitPrice = unit = item == null ? price : price / Math.max(1, item.getAmount());
+        }
+        return unit;
     }
 
     public long getListTimestamp() {

@@ -44,6 +44,8 @@ auction_item_format:
     - "&fSe termine dans : &x&F&F&E&2&5&9{RemainingTime}"
     - ""
     - "&7&o(( &e&oCliquez pour enchérir &7&o))"
+    # Suivre l'enchère d'un clic droit : lignes suivi_lore_* de messages.yml
+    - "{suivi}"
     # Ligne staff : {staff} retiré et masquée aux joueurs sans permission d'annulation.
     - "{staff}&c&o(( Clic droit : annuler cette enchère ))"
 

@@ -105,6 +105,18 @@ public interface SoldItemDAO {
     int countGlobalSalesHistory();
 
     /**
+     * Ventes numérotées après {@code id}, dans l'ordre de leur numéro.
+     *
+     * @return null si la base n'a pas répondu
+     */
+    List<SoldItem> getSalesAfter(long id, int limit);
+
+    /**
+     * Ces ventes, dans l'ordre demandé (celles qui n'existent plus manquent).
+     */
+    List<SoldItem> getSalesByIds(List<Long> ids);
+
+    /**
      * Supprime les entrées d'historique plus anciennes qu'un certain timestamp.
      * (Pour le nettoyage automatique de la base de données)
      *

@@ -12,6 +12,7 @@ import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.economy.EconomyProvider;
 import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
+import org.Cry_Legende.sHAuctions.historique.HistoriqueVentes;
 import org.Cry_Legende.sHAuctions.hook.PapiExpansion;
 import org.Cry_Legende.sHAuctions.listener.ChatInputListener;
 import org.Cry_Legende.sHAuctions.listener.InventoryClickListener;
@@ -24,11 +25,15 @@ import org.Cry_Legende.sHAuctions.manager.SharedFlows;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
 import org.Cry_Legende.sHAuctions.network.LocalBus;
 import org.Cry_Legende.sHAuctions.network.NetBus;
+import org.Cry_Legende.sHAuctions.objet.MemeObjet;
+import org.Cry_Legende.sHAuctions.recherche.RechercheObjets;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionManager;
+import org.Cry_Legende.sHAuctions.suivi.SuiviEncheres;
 import org.Cry_Legende.sHAuctions.task.ExpirationTask;
 import org.Cry_Legende.sHAuctions.task.RealTimeLoreUpdateTask;
 import org.Cry_Legende.sHAuctions.util.Fils;
 import org.Cry_Legende.sHAuctions.util.SerializationUtil;
+import org.Cry_Legende.sHAuctions.vente.FenetreVente;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -70,6 +75,13 @@ public class SHAuctions extends JavaPlugin {
     private ServerAuctionManager serverAuctions;
     // Fil principal et fils des traitements de l'HDV (achats, mises, base)
     private Fils fils;
+    // Recherche dans l'historique (recherche.yml), objets comparés pour les prix (objets.yml), ventes passées en mémoire
+    private RechercheObjets rechercheObjets;
+    private MemeObjet memeObjet;
+    private HistoriqueVentes historique;
+    private FenetreVente fenetreVente;
+    // Enchères suivies : message avant leur fin
+    private SuiviEncheres suivis;
     // Retire les placeholders de PlaceholderAPI ; null sans lui
     private Runnable papi;
 
@@ -125,6 +137,13 @@ public class SHAuctions extends JavaPlugin {
             return;
         }
 
+        rechercheObjets = new RechercheObjets(this);
+        memeObjet = new MemeObjet(this);
+        historique = new HistoriqueVentes(databaseManager.getSoldItemDAO(), rechercheObjets::moteur, rechercheObjets::document,
+            memeObjet::cle, getLogger());
+        suivis = new SuiviEncheres(this);
+        fenetreVente = new FenetreVente(this);
+
         permissionManager = new PermissionManager(this);
         guiManager = new GUIManager(this);
         chatInputManager = new ChatInputManager(configManager);
@@ -163,6 +182,14 @@ public class SHAuctions extends JavaPlugin {
         pm.registerEvents(menuRefreshListener, this);
         sharedFlows.enable();
         fils.demarrer();
+        suivis.demarrer();
+        fils.flux(() -> {
+            historique.actualiser();
+            if (rechercheObjets.mettreAJour()) {
+                historique.oublier();
+                historique.actualiser();
+            }
+        });
 
         scheduleExpirationTask();
         serverAuctions.enable();
@@ -250,7 +277,7 @@ public class SHAuctions extends JavaPlugin {
     }
 
     /**
-     * Recharge config.yml, messages.yml et les menus. Chaque fichier est lu dans un objet à part : au premier fichier
+     * Recharge config.yml, messages.yml, recherche.yml, objets.yml et les menus. Chaque fichier est lu dans un objet à part : au premier fichier
      * illisible rien n'est remplacé et l'expéditeur reçoit le nom du fichier et l'erreur. Les données (base, ventes,
      * invendus, recherches) ne sont jamais touchées.
      *
@@ -260,10 +287,14 @@ public class SHAuctions extends JavaPlugin {
         long start = System.currentTimeMillis();
         YamlConfiguration newConfig;
         YamlConfiguration newMessages;
+        YamlConfiguration newSearch;
+        MemeObjet.Regles newRules;
         Map<String, MenuDefinition> newMenus;
         try {
             newConfig = configManager.read();
             newMessages = messageManager.read();
+            newSearch = rechercheObjets.lire();
+            newRules = memeObjet.lire();
             newMenus = menuConfigManager.readMenusStrict();
         } catch (ConfigLoadException e) {
             getLogger().severe("Reload annulé : " + e.getFile() + " illisible (" + e.getMessage() + "). Configuration précédente conservée.");
@@ -279,6 +310,12 @@ public class SHAuctions extends JavaPlugin {
         blindness.setEnabled(configManager.getBoolean("dialogues.aveugler-pendant-dialogues", true));
         messageManager.apply(newMessages);
         menuConfigManager.apply(newMenus);
+        rechercheObjets.regler(newSearch);
+        memeObjet.regler(newRules);
+        fils.flux(() -> {
+            historique.oublier();
+            historique.actualiser();
+        });
         scheduleExpirationTask();
         serverAuctions.onReload();
         long duration = System.currentTimeMillis() - start;
@@ -371,6 +408,26 @@ public class SHAuctions extends JavaPlugin {
     /** Enchères du serveur. */
     public ServerAuctionManager getServerAuctions() {
         return serverAuctions;
+    }
+
+    /** Quand deux objets se comparent au même prix (objets.yml). */
+    public MemeObjet getMemeObjet() {
+        return memeObjet;
+    }
+
+    /** Ventes passées : recherche et derniers prix. */
+    public HistoriqueVentes getHistorique() {
+        return historique;
+    }
+
+    /** Fenêtre de mise en vente. */
+    public FenetreVente getFenetreVente() {
+        return fenetreVente;
+    }
+
+    /** Enchères suivies par les joueurs. */
+    public SuiviEncheres getSuivis() {
+        return suivis;
     }
 
     /** Flux de l'HDV (achats, mises, annulations, échéances). */

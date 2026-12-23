@@ -235,18 +235,10 @@ public class AuctionManager {
         return listed + listingsInFlight.getOrDefault(seller.getUniqueId(), 0);
     }
 
-    /** Vente directe de l'objet en main (fil principal) : vérifications, puis la mise en vente hors du fil principal. */
-    public boolean createAuction(Player seller, ItemStack itemInHand, double price, long durationInSeconds) {
+    /** Cet objet peut être mis en vente directe par ce joueur ; sinon il en reçoit la raison (fil principal). */
+    public boolean canListSale(Player seller, ItemStack itemInHand) {
         if (itemInHand == null || itemInHand.getType().isAir()) {
             messageManager.sendMessage(seller, "no_item_in_hand");
-            return false;
-        }
-        double minPrice = configManager.getDouble("auction_limits.min_price", 0.01);
-        double maxPriceConfig = configManager.getDouble("auction_limits.max_price", 0);
-        if (price < minPrice || (maxPriceConfig > 0 && price > maxPriceConfig)) {
-            messageManager.sendMessage(seller, "invalid_price", Map.of(
-                "min_price", economyProvider.formatCurrency(minPrice),
-                "max_price", economyProvider.formatCurrency(maxPriceConfig)));
             return false;
         }
         if (isItemBlacklisted(itemInHand)) {
@@ -264,7 +256,20 @@ public class AuctionManager {
             messageManager.sendMessage(seller, "global_auction_limit_reached");
             return false;
         }
-        if (!durationAllowed(seller, durationInSeconds)) {
+        return true;
+    }
+
+    /** Vente directe de l'objet en main (fil principal) : vérifications, puis la mise en vente hors du fil principal. */
+    public boolean createAuction(Player seller, ItemStack itemInHand, double price, long durationInSeconds) {
+        double minPrice = configManager.getDouble("auction_limits.min_price", 0.01);
+        double maxPriceConfig = configManager.getDouble("auction_limits.max_price", 0);
+        if (price < minPrice || (maxPriceConfig > 0 && price > maxPriceConfig)) {
+            messageManager.sendMessage(seller, "invalid_price", Map.of(
+                "min_price", economyProvider.formatCurrency(minPrice),
+                "max_price", economyProvider.formatCurrency(maxPriceConfig)));
+            return false;
+        }
+        if (!canListSale(seller, itemInHand) || !durationAllowed(seller, durationInSeconds)) {
             return false;
         }
         list(seller, itemInHand, price, durationInSeconds, AuctionItem.TYPE_SALE);

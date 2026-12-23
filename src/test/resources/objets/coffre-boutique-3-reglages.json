@@ -1,0 +1,151 @@
+{
+ "id": "minecraft:chest",
+ "count": 1,
+ "components": {
+  "minecraft:item_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Coffre boutique",
+     "color": "gold",
+     "bold": true,
+     "italic": false,
+     "underlined": false,
+     "strikethrough": false,
+     "obfuscated": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "« Posez-le sur votre île pour",
+      "color": "dark_gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "ouvrir un shop joueur. »",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": " • Niveau III",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": " • Réserve de 1 728 objets",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Garde les réglages de son shop",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "(Diamant), reposez-le pour le rouvrir.",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   }
+  ],
+  "minecraft:enchantment_glint_override": true,
+  "minecraft:custom_data": "{PublicBukkitValues:{\"shshopjoueur:niveau\":3,\"shshopjoueur:reglages\":[B;1B,0B,5B,-12B,33B]}}"
+ },
+ "DataVersion": 5023
+}

@@ -26,7 +26,7 @@ permissions:
     description: Permet d'utiliser les fonctionnalités de base de l'HDV (ouvrir, voir).
     default: true
   shauctions.sell:
-    description: Permet de mettre des items en vente.
+    description: Permet de mettre des items en vente (/hdv sell et sa fenêtre).
     default: true
   shauctions.buy:
     description: Permet d'acheter des items.
@@ -47,10 +47,10 @@ permissions:
     description: Affiche le bouton "Historique des ventes" dans les menus.
     default: true
   shauctions.history.self:
-    description: Permet de voir son propre historique de ventes.
+    description: Permet de voir son propre historique de ventes et d'y chercher ses ventes et ses achats.
     default: true
   shauctions.history.global:
-    description: Permet de voir l'historique global des ventes.
+    description: Permet de voir l'historique global des ventes et d'y chercher.
     default: op
   shauctions.expired.claim:
     description: Permet de réclamer ses items expirés.
@@ -74,7 +74,7 @@ permissions:
       shauctions.admin.launch: true
       shauctions.admin.skip: true
   shauctions.admin.reload:
-    description: Recharger config.yml, messages.yml et les menus (/shauctions reload).
+    description: Recharger config.yml, messages.yml, recherche.yml, objets.yml et les menus (/shauctions reload).
     default: op
   shauctions.admin.info:
     description: Voir les ventes, enchères et invendus d'un joueur (/shauctions info).

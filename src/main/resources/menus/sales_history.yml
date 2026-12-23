@@ -80,7 +80,12 @@ items:
   '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   # Slot 45 est maintenant utilisé
-  '46': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  # Bouton de recherche : son nom et sa description sont dans messages.yml (historique_recherche_*)
+  '46':
+    material: SPYGLASS
+    name: "&eRechercher"
+    action:
+      type: SEARCH_HISTORY
   '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
   '52': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }

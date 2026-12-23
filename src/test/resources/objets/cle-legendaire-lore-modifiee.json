@@ -1,0 +1,35 @@
+{
+ "id": "minecraft:tripwire_hook",
+ "count": 1,
+ "components": {
+  "minecraft:custom_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Clé Legendaire",
+     "color": "gold",
+     "bold": false,
+     "italic": false,
+     "underlined": false,
+     "strikethrough": false,
+     "obfuscated": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   {
+    "text": "Nouvelle description de la clé"
+   }
+  ],
+  "minecraft:enchantments": {
+   "minecraft:luck_of_the_sea": 1
+  },
+  "minecraft:tooltip_display": {
+   "hidden_components": [
+    "minecraft:enchantments"
+   ]
+  },
+  "minecraft:custom_data": "{PublicBukkitValues:{\"shcrates:shcrates_keyid\":\"94b5a2a1-2d2b-4b73-938d-8f3dfc93baeb\"}}"
+ },
+ "DataVersion": 5023
+}

@@ -210,6 +210,22 @@ public abstract class AbstractMenu implements InventoryHolder {
         }
     }
 
+    /**
+     * Nom et description de messages.yml ({@code cle_name}, {@code cle_lore}) posés sur le bouton de cette action, dont le texte
+     * dépend de l'état du menu. À appeler après {@link #populateStaticItems()} ; sans ce bouton dans le menu, ne fait rien.
+     */
+    protected void dressButton(String actionType, String key, Map<String, String> placeholders) {
+        for (Map.Entry<Integer, GuiItemDefinition> entry : menuDefinition.getItems().entrySet()) {
+            if (entry.getKey() < 0 || !actionType.equalsIgnoreCase(entry.getValue().getActionType())) {
+                continue;
+            }
+            MessageManager messages = plugin.getMessageManager();
+            inventory.setItem(entry.getKey(), ItemUtil.createItemStack(entry.getValue().getMaterial(),
+                PlaceholderUtil.applyPlaceholders(messages.getRaw(key + "_name", ""), placeholders),
+                PlaceholderUtil.applyPlaceholdersInList(messages.getRawList(key + "_lore"), placeholders)));
+        }
+    }
+
     public Map<String, String> getGlobalPlaceholders() {
         Map<String, String> placeholders = new HashMap<>();
         placeholders.put("{currentPage}", String.valueOf(currentPage));

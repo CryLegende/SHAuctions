@@ -1,0 +1,137 @@
+{
+ "id": "minecraft:tripwire_hook",
+ "count": 1,
+ "components": {
+  "minecraft:custom_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Clé Legendaire",
+     "color": "gold",
+     "bold": false,
+     "italic": false,
+     "underlined": false,
+     "strikethrough": false,
+     "obfuscated": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Ces clés sont obtenables",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "sur la boutique de Skyhand !",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "» ",
+      "color": "dark_gray",
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "store.skyhand.fr",
+      "color": "gold",
+      "bold": false,
+      "italic": false,
+      "click_event": {
+       "url": "http://store.skyhand.fr",
+       "action": "open_url"
+      }
+     },
+     {
+      "text": "",
+      "color": "gold",
+      "bold": false,
+      "italic": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Clic droit sur la box ",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "Legendaire",
+      "color": "gold",
+      "italic": false
+     }
+    ]
+   }
+  ],
+  "minecraft:enchantments": {
+   "minecraft:luck_of_the_sea": 1
+  },
+  "minecraft:tooltip_display": {
+   "hidden_components": [
+    "minecraft:enchantments"
+   ]
+  },
+  "minecraft:custom_data": "{PublicBukkitValues:{\"shcrates:shcrates_keyid\":\"94b5a2a1-2d2b-4b73-938d-8f3dfc93baeb\"}}"
+ },
+ "DataVersion": 5023
+}

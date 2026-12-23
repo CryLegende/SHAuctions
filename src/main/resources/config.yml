@@ -5,11 +5,16 @@
 #  COMMANDES  (commande principale : /hdv, alias : /ah, /auctionhouse)
 #  ----------------------------------------------------------------------------
 #   /hdv                         Ouvre l'hôtel des ventes.
-#   /hdv sell <prix> [durée]     Met en vente directe l'item en main.
+#   /hdv sell                    Fenêtre de mise en vente de l'item en main : prix le plus bas et dernières ventes du
+#                                même objet, puis prix et durée (voir « fenetre-vente » plus bas).
+#   /hdv sell <prix> [durée]     Met en vente directe l'item en main, sans fenêtre.
 #   /hdv bid <prix> [durée]      Met aux enchères l'item en main (alias : enchere, e).
 #                                Après la mise en enchère, deux boutons cliquables
 #                                proposent d'ANNONCER l'enchère à tout le serveur.
 #   /hdv history                 Historique des ventes ET enchères remportées.
+#   /hdv history [global] <texte>
+#                                Cherche un objet ou un joueur dans ses ventes et ses achats, ou dans tout l'historique
+#                                du serveur (aussi par le bouton du menu ; réglages dans recherche.yml).
 #   /hdv expired                 Vos invendus à récupérer (ventes et enchères).
 #   /hdv ownsales                Vos objets en vente / aux enchères en cours.
 #   /hdv announce [no]           Annonce à tout le serveur l'enchère qui vient d'être listée,
@@ -20,12 +25,13 @@
 #   (Mise sur une enchère : clic gauche sur l'item dans la page Enchères, puis montant saisi dans
 #    un dialogue (clients 1.21.6+, voir « dialogues » plus bas) ou, pour les clients plus anciens, dans le chat.
 #    Annulation staff : clic droit sur l'item dans le GUI, puis raison saisie de la même façon.
-#    Aucun identifiant d'enchère n'est jamais exposé aux joueurs ni au staff.)
+#    Suivre une enchère : clic droit sur l'item, Maj + clic droit pour le staff (voir « encheres-suivies » plus bas).
+#    Aucun identifiant d'enchère n'est jamais affiché aux joueurs ni au staff.)
 #
 #  ADMINISTRATION  (racine /shauctions, console comprise ; pas d'alias)
 #  ----------------------------------------------------------------------------
-#   /shauctions reload           Recharge config.yml, messages.yml et les 8 menus/*.yml. Un fichier illisible
-#                                ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des
+#   /shauctions reload           Recharge config.yml, messages.yml, recherche.yml, objets.yml et les 8 menus/*.yml. Un fichier
+#                                illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des
 #                                échéances. Les sections base-de-donnees, database et economy.use_vault
 #                                demandent un redémarrage. Les données (ventes, invendus, historique, recherches) ne sont
 #                                jamais touchées. (/hdv reload reste accepté.)
@@ -168,6 +174,36 @@ bids:
   no_bid_placeholder: Aucune offre
   # Texte affiché quand il n'y a pas encore de meilleur enchérisseur
   no_bidder_placeholder: —
+
+# Fenêtre de mise en vente : /hdv sell sans prix, ou le bouton « Vendre l'objet en main » de /hdv. Elle montre le prix le plus
+# bas du même objet chez les autres vendeurs et ses dernières ventes, à l'unité, puis demande le prix et la durée.
+# Ce qui compte comme le même objet se règle dans objets.yml, les textes dans messages.yml (dialogues.vente).
+fenetre-vente:
+  # Dernières ventes du même objet affichées (0 = aucune)
+  dernieres-ventes: 3
+  # Durées proposées, la durée par défaut (auction_limits.default_duration_seconds) en plus. Une durée hors des limites
+  # d'auction_limits n'est pas proposée.
+  durees:
+    - 1h
+    - 12h
+    - 1j
+    - 3j
+
+# Enchères suivies : clic droit sur une enchère dans la page Enchères. Le joueur reçoit un message cliquable un peu avant la
+# fin, même sans avoir misé ; hors ligne à ce moment-là, il le reçoit s'il se connecte avant la fin. Un suivi s'oublie avec
+# l'enchère.
+encheres-suivies:
+  actif: true
+  # Enchères suivies en même temps par un joueur
+  maximum: 10
+  # Temps restant quand le message part, en secondes
+  avertissement-secondes: 120
+
+# Recherche dans l'historique (bouton du menu Historique, ou /hdv history <texte>). Sa souplesse et ses synonymes sont dans
+# recherche.yml.
+recherche-historique:
+  # Longueur maximale du texte tapé dans la fenêtre de recherche
+  longueur-max: 40
 
 # Enchères du serveur : chaque jour, le serveur met lui-même quelques lots aux enchères dans la page Enchères, vendeur
 # affiché « vendeur ». Les joueurs misent comme sur une enchère de joueur (remboursement en cas de surenchère,
@@ -417,6 +453,10 @@ misc:
   sound_on_outbid: "BLOCK_NOTE_BLOCK_BASS;0.35;0.6"
   # Changement de page, sous-menu, retour, bouton Fermer (ouvrir l'hôtel des ventes par commande ne fait aucun bruit)
   sound_navigation: "ITEM_BOOK_PAGE_TURN;0.8;1.0"
+  # Clic qui ne change pas de menu : tri des ventes, enchère suivie ou non, fenêtre de mise en vente ou de recherche
+  sound_click: "UI_BUTTON_CLICK;0.25;1.0"
+  # Message de fin d'une enchère suivie
+  sound_on_follow_end: "BLOCK_NOTE_BLOCK_HARP;0.5;1.2"
   # Action refusée, jouée avec les messages listés juste en dessous
   sound_refus: "ENTITY_VILLAGER_NO;0.6;1.0"
   # Messages (clés de messages.yml) qui font entendre le son de refus à celui qui les reçoit

@@ -38,6 +38,21 @@ public class AuctionHouseMenu extends AbstractMenu {
         this.currentAuctionPageItems = new ArrayList<>();
     }
 
+    /** Trié par prix à l'unité, au choix du joueur, au lieu de l'ordre de config.yml. */
+    public boolean isPriceSort() {
+        return guiManager.isPriceSort(viewer);
+    }
+
+    private List<AuctionItem> readPage(int itemsPerPage) {
+        return isPriceSort() ? plugin.getDatabaseManager().getAuctionCache().getActiveAuctionsByPrice(this.currentPage, itemsPerPage)
+            : auctionDAO.getActiveAuctions(this.currentPage, itemsPerPage);
+    }
+
+    /** Vrai si la page affichée n'est plus celle qu'on lirait maintenant. */
+    public boolean isPageOutdated() {
+        return !readPage(menuDefinition.getAuctionItemSlots().size()).equals(currentAuctionPageItems);
+    }
+
     // Getter pour RealTimeLoreUpdateTask et MenuRefreshListener
     public List<AuctionItem> getCurrentAuctionPageItems() {
         return currentAuctionPageItems;
@@ -78,7 +93,7 @@ public class AuctionHouseMenu extends AbstractMenu {
         } else {
             int itemsPerPage = auctionSlots.size();
             // currentAuctionPageItems est mis à jour avec les données de la page actuelle
-            this.currentAuctionPageItems = auctionDAO.getActiveAuctions(this.currentPage, itemsPerPage);
+            this.currentAuctionPageItems = readPage(itemsPerPage);
 
             GuiItemDefinition auctionItemFormat = menuDefinition.getAuctionItemFormat();
             if (auctionItemFormat == null) {
@@ -162,6 +177,7 @@ public class AuctionHouseMenu extends AbstractMenu {
             }
         }
         populateStaticItems();
+        dressButton("TOGGLE_SORT", isPriceSort() ? "tri_prix" : "tri_recent", Map.of());
     }
 
     private Map<String, String> getItemSpecificPlaceholders(AuctionItem auctionItem) {

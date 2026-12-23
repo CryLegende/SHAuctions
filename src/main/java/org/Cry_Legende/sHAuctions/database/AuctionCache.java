@@ -29,12 +29,16 @@ public final class AuctionCache implements AuctionDAO {
     /** Plus ancienne d'abord ; les menus en ordre décroissant lisent la liste à l'envers. */
     private static final Comparator<AuctionItem> ORDRE = Comparator.comparingLong(AuctionItem::getListTimestamp).thenComparingLong(AuctionItem::getId);
 
+    /** Moins chère d'abord, à l'unité ; à prix égal, la plus récente. */
+    private static final Comparator<AuctionItem> PRIX = Comparator.comparingDouble(AuctionItem::getUnitPrice).thenComparing(ORDRE.reversed());
+
     private final MariaAuctionDAO db;
     private final Logger logger;
     private final BinaryOperator<String> option;
     private final ConcurrentHashMap<Long, AuctionItem> parId = new ConcurrentHashMap<>();
     // Instantané trié, remplacé d'un bloc à chaque changement : une lecture ne voit jamais une liste à moitié faite
     private volatile List<AuctionItem> triees = List.of();
+    private volatile List<AuctionItem> parPrix = List.of();
     // Début (System.nanoTime) de la lecture qui a fait l'état actuel : dernière lecture complète, et annonces relues seules
     // depuis ; sous le verrou de l'objet
     private Long lectureComplete;
@@ -155,6 +159,8 @@ public final class AuctionCache implements AuctionDAO {
         List<AuctionItem> all = new ArrayList<>(parId.values());
         all.sort(ORDRE);
         triees = List.copyOf(all);
+        all.sort(PRIX);
+        parPrix = List.copyOf(all);
     }
 
     /** Fin la plus proche parmi les annonces en mémoire (Long.MAX_VALUE s'il n'y en a pas). */
@@ -174,10 +180,12 @@ public final class AuctionCache implements AuctionDAO {
 
     /** Annonces encore en cours d'un type (null = les deux), dans l'ordre d'affichage. */
     private List<AuctionItem> active(String type, UUID seller, String sortKey) {
+        return active(triees, descending(sortKey), type, seller);
+    }
+
+    private static List<AuctionItem> active(List<AuctionItem> snapshot, boolean desc, String type, UUID seller) {
         long now = now();
-        List<AuctionItem> snapshot = triees;
         List<AuctionItem> out = new ArrayList<>();
-        boolean desc = descending(sortKey);
         for (int i = 0; i < snapshot.size(); i++) {
             AuctionItem a = snapshot.get(desc ? snapshot.size() - 1 - i : i);
             if (a.getExpireTimestamp() > now && (type == null || type.equalsIgnoreCase(a.getType()))
@@ -210,6 +218,11 @@ public final class AuctionCache implements AuctionDAO {
     @Override
     public List<AuctionItem> getActiveAuctions(int page, int itemsPerPage) {
         return page(active(AuctionItem.TYPE_SALE, null, "auction_house_sort_order"), page, itemsPerPage);
+    }
+
+    /** Une page des ventes directes en cours, du prix à l'unité le plus bas au plus haut. */
+    public List<AuctionItem> getActiveAuctionsByPrice(int page, int itemsPerPage) {
+        return page(active(parPrix, false, AuctionItem.TYPE_SALE, null), page, itemsPerPage);
     }
 
     @Override

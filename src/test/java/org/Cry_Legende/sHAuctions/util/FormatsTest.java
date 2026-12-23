@@ -39,6 +39,41 @@ class FormatsTest {
     }
 
     @Test
+    void prixALaFrancaise() {
+        assertEquals("1\u00A0234\u00A0567", PriceFormatterUtil.french(1_234_567));
+        assertEquals("12,5", PriceFormatterUtil.french(12.5));
+        assertEquals("0,05", PriceFormatterUtil.french(0.05));
+        assertEquals("333,33", PriceFormatterUtil.french(1000 / 3.0));
+        assertEquals("500", PriceFormatterUtil.french(500));
+    }
+
+    @Test
+    void dureesEnMots() {
+        java.util.function.UnaryOperator<String> mots = cle -> cle.substring(cle.indexOf('.') + 1);
+        assertEquals("45 secondes", TimeUtil.words(45, mots));
+        assertEquals("1 seconde", TimeUtil.words(1, mots));
+        assertEquals("1 minute", TimeUtil.words(60, mots));
+        assertEquals("2 minutes", TimeUtil.words(120, mots));
+        assertEquals("2 minutes", TimeUtil.words(75, mots), "une minute commencée compte");
+        assertEquals("1 heure 30 minutes", TimeUtil.words(5400, mots));
+        assertEquals("12 heures", TimeUtil.words(43200, mots));
+        assertEquals("1 jour", TimeUtil.words(86400, mots));
+        assertEquals("2 jours 12 heures", TimeUtil.words(216000, mots));
+    }
+
+    @Test
+    void ageDUneVente() {
+        java.util.function.UnaryOperator<String> textes = cle -> cle.substring(cle.indexOf('.') + 1) + " %n%";
+        assertEquals("instant 0", TimeUtil.ago(1000, 1059, textes));
+        assertEquals("instant 0", TimeUtil.ago(1000, 900, textes), "horloge en avance");
+        assertEquals("minutes 5", TimeUtil.ago(1000, 1000 + 5 * 60 + 30, textes));
+        assertEquals("heures 23", TimeUtil.ago(1000, 1000 + 86399, textes));
+        assertEquals("jour 1", TimeUtil.ago(1000, 1000 + 86400, textes));
+        assertEquals("jours 59", TimeUtil.ago(1000, 1000 + 59 * 86400, textes));
+        assertEquals("mois 4", TimeUtil.ago(1000, 1000 + 125 * 86400, textes));
+    }
+
+    @Test
     void formatDesObjets() {
         assertTrue(SerializationUtil.isLegacy("rO0ABXNyABpvcmcuYnVra2l0LnV0aWwuaW8uV3JhcHBlcvI"), "flux d'objets Java de Bukkit");
         assertFalse(SerializationUtil.isLegacy("H4sIAAAAAAAA/+NiYGBgZGBkAAA="), "format de Paper (serializeAsBytes)");

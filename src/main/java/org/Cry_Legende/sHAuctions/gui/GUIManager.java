@@ -4,7 +4,10 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.gui.types.*;
+import org.Cry_Legende.sHAuctions.historique.FenetreRecherche;
+import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;
+import org.Cry_Legende.sHAuctions.model.MenuDefinition;
 import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 
 import org.bukkit.Bukkit;
@@ -23,9 +26,21 @@ public class GUIManager {
 
     private final SHAuctions plugin;
     private final Map<UUID, AbstractMenu> openMenus = new java.util.concurrent.ConcurrentHashMap<>();
+    // Joueurs qui trient les ventes par prix, jusqu'à leur départ
+    private final java.util.Set<UUID> priceSorted = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public GUIManager(SHAuctions plugin) {
         this.plugin = plugin;
+    }
+
+    /** Vrai si ce joueur trie les ventes par prix à l'unité. */
+    public boolean isPriceSort(Player player) {
+        return priceSorted.contains(player.getUniqueId());
+    }
+
+    /** Départ du joueur : son tri est oublié. */
+    public void forget(UUID player) {
+        priceSorted.remove(player);
     }
 
     // Les ouvertures par commande ne font aucun bruit ; navigation = true quand le joueur vient d'un autre menu.
@@ -47,6 +62,18 @@ public class GUIManager {
         BidHouseMenu menu = new BidHouseMenu(plugin, this, player);
         menu.setCurrentPage(page);
         menu.open(navigation);
+    }
+
+    /** Page Enchères ouverte là où se trouve cette enchère. */
+    public void openBidHouseMenuAt(Player player, long auctionId) {
+        MenuDefinition definition = plugin.getMenuConfigManager().getMenuDefinition("auction_bids");
+        int perPage = definition == null ? 1 : Math.max(1, definition.getAuctionItemSlots().size());
+        java.util.List<AuctionItem> bids = plugin.getDatabaseManager().getAuctionDAO().getActiveBidAuctions(1, Integer.MAX_VALUE);
+        int index = 0;
+        while (index < bids.size() && bids.get(index).getId() != auctionId) {
+            index++;
+        }
+        openBidHouseMenu(player, index < bids.size() ? index / perPage + 1 : 1);
     }
 
     /**
@@ -90,12 +117,12 @@ public class GUIManager {
         menu.open(navigation);
     }
 
-    public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid) {
-        openSalesHistoryMenu(player, page, global, targetPlayerUuid, false);
-    }
-
-    public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid, boolean navigation) {
-        SalesHistoryMenu menu = new SalesHistoryMenu(plugin, this, player, global, targetPlayerUuid);
+    /**
+     * @param targetPlayerUuid joueur visé, sans effet pour l'historique global
+     * @param search           texte cherché, null pour tout l'historique
+     */
+    public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid, String search, boolean navigation) {
+        SalesHistoryMenu menu = new SalesHistoryMenu(plugin, this, player, global, targetPlayerUuid, search);
         menu.setCurrentPage(page);
         menu.open(navigation);
     }
@@ -140,7 +167,7 @@ public class GUIManager {
                 openOwnSalesMenu(player, defaultPage, true);
                 break;
             case "sales_history":
-                openSalesHistoryMenu(player, defaultPage, false, player.getUniqueId(), true);
+                openSalesHistoryMenu(player, defaultPage, false, player.getUniqueId(), null, true);
                 break;
             case "wanted_requests":
                 openWantedMenu(player, defaultPage, true);
@@ -153,6 +180,10 @@ public class GUIManager {
                 plugin.getLogger().warning("No direct open method in GUIManager for menu name: " + menuName);
                 break;
         }
+    }
+
+    private void playClick(Player player) {
+        plugin.getConfigManager().play(player, plugin.getConfigManager().getString("misc.sound_click"));
     }
 
     public Map<UUID, AbstractMenu> getOpenMenus() {
@@ -253,16 +284,38 @@ public class GUIManager {
 
                     if (historyMenu.isGlobalHistory()) {
                         // Passe à la vue personnelle
-                        this.openSalesHistoryMenu(player, 1, false, player.getUniqueId(), true);
+                        this.openSalesHistoryMenu(player, 1, false, player.getUniqueId(), historyMenu.getSearch(), true);
                     } else {
                         // Passe à la vue globale, si permission
                         if (player.hasPermission("shauctions.history.global")) {
-                            this.openSalesHistoryMenu(player, 1, true, null, true);
+                            this.openSalesHistoryMenu(player, 1, true, null, historyMenu.getSearch(), true);
                         } else {
                             plugin.getMessageManager().sendMessage(player, "no_permission");
                         }
                     }
                 }
+                break;
+            case "SEARCH_HISTORY":
+                if (currentMenuContext instanceof SalesHistoryMenu historyMenu) {
+                    if (historyMenu.getSearch() != null && clickType.isRightClick()) {
+                        openSalesHistoryMenu(player, 1, historyMenu.isGlobalHistory(), historyMenu.getTargetPlayerUuid(), null, true);
+                    } else {
+                        playClick(player);
+                        FenetreRecherche.ouvrir(plugin, player, historyMenu.isGlobalHistory(), historyMenu.getTargetPlayerUuid(), historyMenu.getSearch());
+                    }
+                }
+                break;
+            case "TOGGLE_SORT":
+                if (!priceSorted.remove(player.getUniqueId())) {
+                    priceSorted.add(player.getUniqueId());
+                }
+                playClick(player);
+                currentMenuContext.setCurrentPage(1);
+                currentMenuContext.refresh();
+                break;
+            case "OPEN_SELL_WINDOW":
+                playClick(player);
+                plugin.getFenetreVente().ouvrir(player);
                 break;
             default:
                 plugin.getLogger().warning("Unknown action type '" + actionType + "' for item in menu '" + currentMenuContext.getMenuName() + "' slot " + itemDef.getSlot() + ".");

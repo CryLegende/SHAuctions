@@ -26,6 +26,7 @@ public class PlayerJoinListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         plugin.getAuctionManager().offlineSales().forget(event.getPlayer().getUniqueId());
+        plugin.getGuiManager().forget(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.NORMAL)

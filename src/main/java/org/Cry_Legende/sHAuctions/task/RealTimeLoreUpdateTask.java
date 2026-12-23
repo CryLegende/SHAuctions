@@ -243,6 +243,10 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
                 if (!isStaff) continue;
                 lineFormat = lineFormat.replace("{staff}", "");
             }
+            if (lineFormat.contains("{suivi}")) {
+                newLore.addAll(plugin.getSuivis().lignes(menuContext.getViewer(), auctionItem));
+                continue;
+            }
             String newLine = lineFormat;
             if (lineFormat.contains("{ItemLore}")) {
                 List<String> originalItemLore = ItemUtil.getItemLore(actualItem);

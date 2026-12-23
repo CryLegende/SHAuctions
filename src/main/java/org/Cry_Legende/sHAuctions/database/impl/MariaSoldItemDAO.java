@@ -12,7 +12,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BinaryOperator;
 import java.util.logging.Level;
@@ -145,6 +147,55 @@ public class MariaSoldItemDAO implements SoldItemDAO {
     }
 
     @Override
+    public List<SoldItem> getSalesAfter(long id, int limit) {
+        List<SoldItem> out = new ArrayList<>();
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM " + T + " WHERE id > ? ORDER BY id LIMIT ?")) {
+            ps.setLong(1, id);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(map(rs));
+                }
+            }
+            return out;
+        } catch (SQLException e) {
+            logger.log(Level.WARNING, "Historique non lu après la vente " + id, e);
+            return null;
+        }
+    }
+
+    @Override
+    public List<SoldItem> getSalesByIds(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        Map<Long, SoldItem> found = new HashMap<>();
+        String sql = "SELECT " + COLUMNS + " FROM " + T + " WHERE id IN (" + "?,".repeat(ids.size() - 1) + "?)";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < ids.size(); i++) {
+                ps.setLong(i + 1, ids.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    SoldItem sale = map(rs);
+                    found.put(sale.getId(), sale);
+                }
+            }
+        } catch (SQLException e) {
+            logger.log(Level.SEVERE, "Error fetching sales history", e);
+        }
+        List<SoldItem> out = new ArrayList<>(ids.size());
+        for (Long id : ids) {
+            SoldItem sale = found.get(id);
+            if (sale != null) {
+                out.add(sale);
+            }
+        }
+        return out;
+    }
+
+    @Override
     public int clearOldSoldItems(long olderThanTimestamp) {
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE sold_timestamp < ?")) {
             ps.setLong(1, olderThanTimestamp);
@@ -167,17 +218,21 @@ public class MariaSoldItemDAO implements SoldItemDAO {
             ps.setInt(i, (page - 1) * itemsPerPage);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    long original = rs.getLong("original_auction_id");
-                    Long originalId = rs.wasNull() ? null : original;
-                    out.add(new SoldItem(rs.getLong("id"), originalId, UUID.fromString(rs.getString("seller_uuid")), rs.getString("seller_name"),
-                        UUID.fromString(rs.getString("buyer_uuid")), rs.getString("buyer_name"), rs.getString("item_name"),
-                        rs.getString("item_serialized"), rs.getDouble("price"), rs.getLong("sold_timestamp"), rs.getString("type")));
+                    out.add(map(rs));
                 }
             }
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Error fetching sales history", e);
         }
         return out;
+    }
+
+    private static SoldItem map(ResultSet rs) throws SQLException {
+        long original = rs.getLong("original_auction_id");
+        Long originalId = rs.wasNull() ? null : original;
+        return new SoldItem(rs.getLong("id"), originalId, UUID.fromString(rs.getString("seller_uuid")), rs.getString("seller_name"),
+            UUID.fromString(rs.getString("buyer_uuid")), rs.getString("buyer_name"), rs.getString("item_name"),
+            rs.getString("item_serialized"), rs.getDouble("price"), rs.getLong("sold_timestamp"), rs.getString("type"));
     }
 
     private int count(String sql, String param) {

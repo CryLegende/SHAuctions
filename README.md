@@ -27,6 +27,13 @@ Les mises en vente, achats, mises, enchères remportées, retraits et annulation
 
 Utilisé sur : **Opale**.
 
+## Prix, recherche et enchères suivies
+
+- **Fenêtre de mise en vente** : `/hdv sell` sans prix, ou le bouton « Vendre l'objet en main » de `/hdv`, ouvre un dialogue qui montre l'annonce la moins chère du même objet chez les autres vendeurs (à l'unité, et ce que ferait la pile en main à ce prix) et ses trois dernières ventes avec leur âge, puis demande le prix de la pile et la durée. Rien n'est retiré avant la validation : l'objet en main est comparé une seconde fois à celui de la fenêtre, puis la mise en vente passe par la même méthode que `/hdv sell <prix> [durée]`, qui ne change pas. Un prix refusé rouvre la fenêtre avec la raison et la saisie. Client sans dialogue : les prix s'écrivent dans le chat, avec la commande à taper. « Le même objet » se règle dans `objets.yml` (mêmes règles que les shops joueurs : clé, spawner, fiole, livre maison… ; sinon matière, enchantements, description et données de plugin, sans l'usure ni le nom d'enclume). Section `fenetre-vente`.
+- **Tri par prix** : un bouton de `/hdv` (action `TOGGLE_SORT`) passe des ventes les plus récentes aux moins chères, comparées à l'unité. Le choix du joueur tient jusqu'à sa déconnexion.
+- **Recherche dans l'historique** : bouton du menu Historique (action `SEARCH_HISTORY`) ou `/hdv history [global] <texte>`. Même moteur et même fichier de synonymes que les coffres et les shops joueurs (`recherche.yml`) : accents, majuscules, fautes de frappe, pluriels, mots dans le désordre, débuts de mot ; nom donné par un joueur, enchantements (ceux d'un livre compris), potion, créature d'un spawner, description, pseudo du vendeur et de l'acheteur. La recherche personnelle couvre ses ventes et ses achats, la recherche globale (`shauctions.history.global`) tout le serveur. Les ventes passées sont résumées en mémoire au démarrage (sans leurs objets), hors du fil principal, puis complétées à chaque usage par les seules ventes nouvelles.
+- **Enchères suivies** : un clic droit dans la page Enchères (Maj + clic droit pour le staff, dont le clic droit annule) suit une enchère sans miser. Deux minutes avant la fin, le joueur reçoit un message cliquable qui ouvre la mise ; hors ligne à ce moment-là, il le reçoit s'il se connecte avant la fin. Dix suivis au plus, gardés en base d'un redémarrage à l'autre et oubliés avec l'enchère. Section `encheres-suivies`.
+
 ## Enchères et ventes du serveur
 
 Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, section `encheres-serveur`) et en vente à prix fixe (page Ventes, section `ventes-serveur`) ; `actif: true` active chaque type. But : donner aux SHC une dépense désirable qui les retire de l'économie. Aucune limite par joueur : seul l'étalement aléatoire des heures laisse sa chance à tout le monde.
@@ -41,7 +48,7 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 
 ## Stockage et échanges
 
-- **Base MariaDB** (`base-de-donnees`) : tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises) et `shauctions_state`, créées au premier démarrage. Base injoignable au démarrage, ou base qui a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur est encore là : l'HDV reste fermé sur ce serveur.
+- **Base MariaDB** (`base-de-donnees`) : tables `shauctions_auctions`, `shauctions_sold_items`, `shauctions_expired_items`, `shauctions_wanted`, `shauctions_bids` (journal des mises), `shauctions_follows` (enchères suivies) et `shauctions_state`, créées au premier démarrage. Base injoignable au démarrage, ou base qui a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur est encore là : l'HDV reste fermé sur ce serveur.
 - **Rien en base depuis le fil principal** : les annonces en cours sont gardées en mémoire, objets déjà lus (menus, dialogues, limites) ; l'historique, les invendus et les recherches sont lus juste avant d'ouvrir leur menu. Un achat, une mise, une annulation, une mise en vente, une récupération ou un règlement se déroule hors du fil principal ; seules ses étapes de jeu (argent, inventaire, messages, menus) repassent sur le fil principal. À l'arrêt, les opérations en cours vont au bout avant la fermeture de la base.
 - **Objets** : enregistrés au format de Paper (`ItemStack#serializeAsBytes`, mis à jour par le jeu d'une version à l'autre). Un objet encore à l'ancien format (flux d'objets Java de Bukkit) est converti au démarrage, vérifié à l'identique ; s'il ne peut pas l'être, il reste lisible tel quel. Une vente passée d'une pile plus grande que le jeu n'en enregistre (plus de 99 objets, possible avec l'ancien format) est ramenée à une pile du jeu et garde sa quantité dans son nom d'historique (« Pierre (x1899) »). Une mise en vente d'une pile de plus de 99 objets est refusée avec sa raison.
 - **Ancienne base SQLite** (`database.filename`) : si elle est dans le dossier du plugin, elle est reprise une fois au démarrage, ids compris, chaque objet converti et chaque ligne relue avant de valider ; tout se fait dans une transaction, et en cas d'écart rien n'est écrit et le fichier reste tel quel. Une fois la reprise validée, le fichier est supprimé.
@@ -65,8 +72,8 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/hdv` | `/ah`, `/auctionhouse` | Ouvre l'hôtel des ventes. Sous-commandes joueur : `sell`, `bid`, `encheres` (page Enchères), `history`, `expired`, `ownsales`, `recherche`. | `shauctions.use` |
-| `/shauctions reload` | — | Recharge `config.yml`, `messages.yml` et les menus. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des échéances. Les sections `database` et `economy.use_vault` demandent un redémarrage ; les données ne sont jamais touchées. | `shauctions.admin.reload` |
+| `/hdv` | `/ah`, `/auctionhouse` | Ouvre l'hôtel des ventes. Sous-commandes joueur : `sell` (sans prix : fenêtre de mise en vente), `bid`, `encheres` (page Enchères), `history [global] [texte cherché]`, `expired`, `ownsales`, `recherche`. | `shauctions.use` |
+| `/shauctions reload` | — | Recharge `config.yml`, `messages.yml`, `recherche.yml`, `objets.yml` et les menus. Un fichier illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des échéances. Les sections `database` et `economy.use_vault` demandent un redémarrage ; les données ne sont jamais touchées. | `shauctions.admin.reload` |
 | `/shauctions info <joueur>` | — | Ventes, enchères, invendus et ventes terminées d'un joueur, avec ses limites s'il est connecté. | `shauctions.admin.info` |
 | `/shauctions plan` | — | Planning de la semaine des enchères et ventes du serveur : date, type, durée, état (prévue, lancée et lot, retirée, manquée). | `shauctions.admin.plan` |
 | `/shauctions launch [vente] <lot\|random> [durée]` | — | Lance tout de suite une enchère du serveur (une vente avec `vente`) sur ce lot, hors planning (durée : `2m`, `1h30m`, `3` = 3 h ; sans durée, tirée dans `duree-minutes` de la section). | `shauctions.admin.launch` |
@@ -86,8 +93,8 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 | `shauctions.menu.ownsales` | Affiche le bouton "Vos objets en vente" dans les menus. | `true` |
 | `shauctions.menu.expired` | Affiche le bouton "Vos invendus" dans les menus. | `true` |
 | `shauctions.menu.history` | Affiche le bouton "Historique des ventes" dans les menus. | `true` |
-| `shauctions.history.self` | Permet de voir son propre historique de ventes. | `true` |
-| `shauctions.history.global` | Permet de voir l'historique global des ventes. | `op` |
+| `shauctions.history.self` | Permet de voir son propre historique de ventes et d'y chercher ses ventes et ses achats. | `true` |
+| `shauctions.history.global` | Permet de voir l'historique global des ventes et d'y chercher. | `op` |
 | `shauctions.expired.claim` | Permet de réclamer ses items expirés. | `true` |
 | `shauctions.cancel.self` | Permet d'annuler ses propres ventes. | `true` |
 | `shauctions.cancel.others` | Permet d'annuler les ventes des autres joueurs (admin). | `op` |
@@ -115,7 +122,10 @@ Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'
 
 <pre>
 plugins/SHAuctions/
-├── <a href="src/main/resources/config.yml">config.yml</a>        sections encheres-serveur et ventes-serveur (planning, lots), dialogues.actif, dialogues.min-protocol (771 = 1.21.6), dialogues.expiration-secondes, dialogues.aveugler-pendant-dialogues, section logs (fichier et format de chaque ligne SHLogs)
+├── <a href="src/main/resources/config.yml">config.yml</a>        sections encheres-serveur et ventes-serveur (planning, lots), fenetre-vente, encheres-suivies, recherche-historique, dialogues.actif, dialogues.min-protocol (771 = 1.21.6), dialogues.expiration-secondes, dialogues.aveugler-pendant-dialogues, section logs (fichier et format de chaque ligne SHLogs)
+├── <a href="src/main/resources/recherche.yml">recherche.yml</a>     recherche dans l'historique : fautes acceptées, mots ignorés, synonymes des joueurs
+├── <a href="src/main/resources/objets.yml">objets.yml</a>        quand deux objets sont le même pour comparer leurs prix
+├── assets/           noms français et anglais du jeu, refaits par le plugin quand le serveur change de version
 ├── encheres-serveur.yml  planning de la semaine des enchères et ventes du serveur (écrit par le plugin)
 ├── <a href="src/main/resources/messages.yml">messages.yml</a>      messages server_* (enchères et ventes du serveur), section dialogues (titres, champs, boutons, erreurs), messages dialog_* et bid_retry_prompt ; les clés manquantes (dont generic_error_occurred) sont ajoutées au fichier du serveur au premier démarrage
 └── menus/
@@ -137,7 +147,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois, reprise de l'ancienne base). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
+Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces et tri par prix, recherche dans l'historique, objets comparés (vrais objets du serveur), enchères suivies, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois, reprise de l'ancienne base). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
 
 ---
 

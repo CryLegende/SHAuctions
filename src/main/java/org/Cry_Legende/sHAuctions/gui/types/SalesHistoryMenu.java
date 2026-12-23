@@ -37,14 +37,21 @@ public class SalesHistoryMenu extends AbstractMenu {
     private List<SoldItem> currentHistoryPageItems; // Garder private, accessible via getter
     private final boolean isGlobalHistoryView;
     private final UUID targetPlayerUuidView;
+    // Texte cherché, null pour tout l'historique
+    private final String search;
 
-    public SalesHistoryMenu(SHAuctions plugin, GUIManager guiManager, Player viewer, boolean isGlobal, UUID targetUuid) {
+    public SalesHistoryMenu(SHAuctions plugin, GUIManager guiManager, Player viewer, boolean isGlobal, UUID targetUuid, String search) {
         super(plugin, guiManager, "sales_history", viewer);
         this.soldItemDAO = plugin.getDatabaseManager().getSoldItemDAO();
         this.configManager = plugin.getConfigManager();
         this.currentHistoryPageItems = new ArrayList<>();
         this.isGlobalHistoryView = isGlobal;
         this.targetPlayerUuidView = targetUuid;
+        this.search = search;
+    }
+
+    public String getSearch() {
+        return search;
     }
 
     public boolean isGlobalHistory() {
@@ -65,12 +72,26 @@ public class SalesHistoryMenu extends AbstractMenu {
         return true;
     }
 
-    /** Historique global, ou ventes du joueur visé : nombre total et page demandée, objets déjà lus. */
+    /**
+     * Historique global, ou ventes du joueur visé : nombre total et page demandée, objets déjà lus. Une recherche couvre les
+     * ventes et les achats du joueur visé, les plus proches du texte en premier.
+     */
     @Override
     protected void loadData() {
         List<Integer> displaySlots = menuDefinition.getAuctionItemSlots();
         int itemsPerPage = (displaySlots != null && !displaySlots.isEmpty()) ? displaySlots.size() : 1;
         UUID actualTarget = (this.targetPlayerUuidView != null) ? this.targetPlayerUuidView : viewer.getUniqueId();
+        if (search != null) {
+            boolean recentFirst = !"ASC".equalsIgnoreCase(configManager.getString("display_options.sales_history_sort_order", "DESC"));
+            List<Long> found = plugin.getHistorique().rechercher(search, isGlobalHistoryView ? null : actualTarget, recentFirst);
+            int page = Math.max(1, Math.min(this.currentPage, Math.ceilDiv(found.size(), itemsPerPage)));
+            int from = (page - 1) * itemsPerPage;
+            List<SoldItem> items = soldItemDAO.getSalesByIds(found.subList(from, Math.min(found.size(), from + itemsPerPage)));
+            items.forEach(SoldItem::getItemStack);
+            this.loadedTotal = found.size();
+            this.loadedPage = items;
+            return;
+        }
         int total = isGlobalHistoryView ? soldItemDAO.countGlobalSalesHistory() : soldItemDAO.countSalesBySeller(actualTarget);
         int pages = Math.max(1, (int) Math.ceil((double) total / itemsPerPage));
         int page = Math.max(1, Math.min(this.currentPage, pages));
@@ -187,7 +208,11 @@ public class SalesHistoryMenu extends AbstractMenu {
             if (currentHistoryPageItems.isEmpty() && menuDefinition.getItems().containsKey(-3)) {
                 GuiItemDefinition noItemsDef = menuDefinition.getItem(-3);
                 if (noItemsDef != null && displaySlots.size() > 0) {
-                    ItemStack noItemsStack = ItemUtil.createItemStack(noItemsDef.getMaterial(),
+                    MessageManager messages = plugin.getMessageManager();
+                    ItemStack noItemsStack = search != null
+                        ? ItemUtil.createItemStack(noItemsDef.getMaterial(), messages.getRaw("historique_recherche_vide_name", ""),
+                            PlaceholderUtil.applyPlaceholdersInList(messages.getRawList("historique_recherche_vide_lore"), searchPlaceholders()))
+                        : ItemUtil.createItemStack(noItemsDef.getMaterial(),
                         PlaceholderUtil.applyPlaceholders(noItemsDef.getDisplayName(), getGlobalPlaceholders()),
                         PlaceholderUtil.applyPlaceholdersInList(noItemsDef.getLore(), getGlobalPlaceholders()));
                     inventory.setItem(displaySlots.get(Math.min(displaySlots.size() - 1, displaySlots.size() / 2)), noItemsStack);
@@ -196,6 +221,12 @@ public class SalesHistoryMenu extends AbstractMenu {
         }
         populateStaticItems();
         updateSwitchButton();
+        dressButton("SEARCH_HISTORY", search != null ? "historique_recherche_active" : isGlobalHistoryView
+            ? "historique_recherche_globale" : "historique_recherche", searchPlaceholders());
+    }
+
+    private Map<String, String> searchPlaceholders() {
+        return Map.of("%texte%", String.valueOf(search), "%nombre%", PriceFormatterUtil.french(loadedTotal));
     }
 
     private void updateSwitchButton() {
@@ -242,7 +273,11 @@ public class SalesHistoryMenu extends AbstractMenu {
     @Override
     public Map<String, String> getGlobalPlaceholders() {
         Map<String, String> placeholders = super.getGlobalPlaceholders();
-        if (isGlobalHistoryView) {
+        if (search != null) {
+            // le titre d'un menu est court et finit par le numéro de page : le texte entier est sur le bouton de recherche
+            String shown = search.length() > 7 ? search.substring(0, 6).strip() + "…" : search;
+            placeholders.put("{HistoryScope}", plugin.getMessageManager().getMessage("historique-portee-recherche", false, Map.of("texte", shown)));
+        } else if (isGlobalHistoryView) {
             placeholders.put("{HistoryScope}", plugin.getMessageManager().getMessage("historique-portee-globale", false));
         } else {
             OfflinePlayer op = (targetPlayerUuidView != null) ? Bukkit.getOfflinePlayer(targetPlayerUuidView) : viewer;

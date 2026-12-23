@@ -1,5 +1,10 @@
 package org.Cry_Legende.sHAuctions.config;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.Cry_Legende.sHAuctions.FichierConfig;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.ChatColor;
@@ -34,6 +39,7 @@ public class MessageManager {
     // Compilés une fois : translateColors est appelée pour chaque ligne de chaque menu
     private static final Pattern HEX_PATTERN = Pattern.compile("&#([A-Fa-f0-9]{6})");
     private static final Pattern LEGACY_HEX_PATTERN = Pattern.compile("&x(&[A-Fa-f0-9]){6}");
+    private static final LegacyComponentSerializer CODES = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
 
     public MessageManager(SHAuctions plugin) {
@@ -135,6 +141,12 @@ public class MessageManager {
         playRefusal(sender, key);
     }
 
+    /** Refus : le message, toujours avec le son misc.sound_refus. */
+    public void refuse(Player player, String key, Map<String, String> placeholders) {
+        player.sendMessage(getMessage(key, true, placeholders));
+        plugin.getConfigManager().play(player, plugin.getConfigManager().getString("misc.sound_refus"));
+    }
+
     /** Message de refus (clé listée dans misc.sound_refus_messages) : le joueur seul entend le son misc.sound_refus. */
     private void playRefusal(CommandSender sender, String key) {
         if (!(sender instanceof Player player)) return;
@@ -194,6 +206,38 @@ public class MessageManager {
     public String getRaw(String path, String def) {
         String value = messagesConfig.getString(path);
         return value == null ? def : value;
+    }
+
+    /** Texte (codes &amp; et &amp;#RRGGBB) dont les %variables% sont remplacées par des composants. */
+    public static Component render(String template, Map<String, Component> placeholders) {
+        Component out = CODES.deserialize(template == null ? "" : template);
+        for (Map.Entry<String, Component> entry : placeholders.entrySet()) {
+            out = out.replaceText(TextReplacementConfig.builder()
+                .matchLiteral("%" + entry.getKey() + "%")
+                .replacement(entry.getValue())
+                .build());
+        }
+        return out;
+    }
+
+    public static Component text(String value) {
+        return Component.text(String.valueOf(value));
+    }
+
+    /** Texte de messages.yml dont les %variables% sont remplacées par des composants (un nom d'objet garde ses couleurs). */
+    public Component rendered(String key, Map<String, Component> placeholders) {
+        return render(getRaw(key, ""), placeholders);
+    }
+
+    /** Une liste de messages.yml, chaque ligne comme {@link #rendered}. */
+    public List<Component> renderedList(String key, Map<String, Component> placeholders) {
+        return getRawList(key).stream().map(line -> render(line, placeholders)).toList();
+    }
+
+    /** Un texte cliquable en entier : le clic lance la commande, le survol montre {@code hoverKey}. */
+    public Component clickable(String key, Map<String, Component> placeholders, String command, String hoverKey) {
+        return rendered(key, placeholders).clickEvent(ClickEvent.runCommand(command))
+            .hoverEvent(HoverEvent.showText(rendered(hoverKey, placeholders)));
     }
 
     /**

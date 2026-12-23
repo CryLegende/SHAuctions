@@ -8,6 +8,7 @@ import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;
+import org.Cry_Legende.sHAuctions.suivi.SuiviEncheres;
 import org.Cry_Legende.sHAuctions.util.ItemUtil;
 import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 import org.Cry_Legende.sHAuctions.util.PriceFormatterUtil;
@@ -86,74 +87,78 @@ public class BidHouseMenu extends AbstractMenu {
             if (bidItemFormat == null) {
                 plugin.getLogger().warning("No 'auction_item_format' defined in menu: " + menuName + ". Cannot display bid items.");
             } else {
-                boolean isStaff = viewer.hasPermission("shauctions.cancel.others");
                 for (int i = 0; i < currentBidPageItems.size(); i++) {
                     if (i >= bidSlots.size()) break;
-                    AuctionItem auctionItem = currentBidPageItems.get(i);
-                    int slot = bidSlots.get(i);
-
-                    ItemStack originalItemFromAuction = auctionItem.getItemStack();
-                    ItemStack displayItem;
-                    if (originalItemFromAuction == null) {
-                        displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_listing_name", ""),
-                            List.of(plugin.getMessageManager().getRaw("gui_item_error_listing_lore", "")));
-                    } else {
-                        displayItem = originalItemFromAuction.clone();
-                    }
-
-                    ItemMeta meta = displayItem.getItemMeta();
-                    if (meta == null && displayItem.getType() != Material.AIR) {
-                        meta = Bukkit.getItemFactory().getItemMeta(displayItem.getType());
-                    }
-
-                    if (meta != null) {
-                        Map<String, String> placeholders = getItemSpecificPlaceholders(auctionItem);
-                        String nameFormatFromConfig = bidItemFormat.getDisplayName();
-                        String originalItemCustomName = ItemUtil.getItemName(originalItemFromAuction);
-
-                        if (originalItemCustomName != null && !originalItemCustomName.isEmpty()) {
-                            if (nameFormatFromConfig != null && !nameFormatFromConfig.isEmpty()) {
-                                String finalName = nameFormatFromConfig.replace("{ItemName}", originalItemCustomName);
-                                meta.setDisplayName(PlaceholderUtil.applyPlaceholders(finalName, placeholders));
-                            } else {
-                                meta.setDisplayName(originalItemCustomName);
-                            }
-                        } else {
-                            if (nameFormatFromConfig != null && !nameFormatFromConfig.isEmpty() && !nameFormatFromConfig.equals("{ItemName}")) {
-                                String finalName = nameFormatFromConfig.replace("{ItemName}", "");
-                                meta.setDisplayName(PlaceholderUtil.applyPlaceholders(finalName, placeholders));
-                            } else {
-                                if (meta.hasDisplayName()) meta.setDisplayName(null);
-                            }
-                        }
-
-                        List<String> configLore = bidItemFormat.getLore();
-                        List<String> finalLore = new ArrayList<>();
-                        if (configLore != null && !configLore.isEmpty()) {
-                            for (String line : configLore) {
-                                // Ligne staff : visible seulement avec la permission d'annulation.
-                                if (line.contains("{staff}")) {
-                                    if (!isStaff) continue;
-                                    line = line.replace("{staff}", "");
-                                }
-                                if (line.contains("{ItemLore}")) {
-                                    List<String> originalLore = ItemUtil.getItemLore(originalItemFromAuction);
-                                    if (originalLore != null && !originalLore.isEmpty()) {
-                                        finalLore.addAll(PlaceholderUtil.applyPlaceholdersInList(originalLore, placeholders));
-                                    }
-                                } else {
-                                    finalLore.add(PlaceholderUtil.applyPlaceholders(line, placeholders));
-                                }
-                            }
-                        }
-                        meta.setLore(finalLore);
-                        displayItem.setItemMeta(meta);
-                    }
-                    inventory.setItem(slot, displayItem);
+                    inventory.setItem(bidSlots.get(i), display(currentBidPageItems.get(i), bidItemFormat));
                 }
             }
         }
         populateStaticItems();
+    }
+
+    /** L'objet mis aux enchères, avec le nom et les lignes du menu pour ce joueur. */
+    private ItemStack display(AuctionItem auctionItem, GuiItemDefinition bidItemFormat) {
+        boolean isStaff = viewer.hasPermission("shauctions.cancel.others");
+        ItemStack originalItemFromAuction = auctionItem.getItemStack();
+        ItemStack displayItem;
+        if (originalItemFromAuction == null) {
+            displayItem = ItemUtil.createItemStack(Material.BARRIER, plugin.getMessageManager().getRaw("gui_item_error_listing_name", ""),
+                List.of(plugin.getMessageManager().getRaw("gui_item_error_listing_lore", "")));
+        } else {
+            displayItem = originalItemFromAuction.clone();
+        }
+
+        ItemMeta meta = displayItem.getItemMeta();
+        if (meta == null && displayItem.getType() != Material.AIR) {
+            meta = Bukkit.getItemFactory().getItemMeta(displayItem.getType());
+        }
+
+        if (meta != null) {
+            Map<String, String> placeholders = getItemSpecificPlaceholders(auctionItem);
+            String nameFormatFromConfig = bidItemFormat.getDisplayName();
+            String originalItemCustomName = ItemUtil.getItemName(originalItemFromAuction);
+
+            if (originalItemCustomName != null && !originalItemCustomName.isEmpty()) {
+                if (nameFormatFromConfig != null && !nameFormatFromConfig.isEmpty()) {
+                    String finalName = nameFormatFromConfig.replace("{ItemName}", originalItemCustomName);
+                    meta.setDisplayName(PlaceholderUtil.applyPlaceholders(finalName, placeholders));
+                } else {
+                    meta.setDisplayName(originalItemCustomName);
+                }
+            } else {
+                if (nameFormatFromConfig != null && !nameFormatFromConfig.isEmpty() && !nameFormatFromConfig.equals("{ItemName}")) {
+                    String finalName = nameFormatFromConfig.replace("{ItemName}", "");
+                    meta.setDisplayName(PlaceholderUtil.applyPlaceholders(finalName, placeholders));
+                } else {
+                    if (meta.hasDisplayName()) meta.setDisplayName(null);
+                }
+            }
+
+            List<String> configLore = bidItemFormat.getLore();
+            List<String> finalLore = new ArrayList<>();
+            if (configLore != null && !configLore.isEmpty()) {
+                for (String line : configLore) {
+                    // Ligne staff : visible seulement avec la permission d'annulation.
+                    if (line.contains("{staff}")) {
+                        if (!isStaff) continue;
+                        line = line.replace("{staff}", "");
+                    }
+                    if (line.contains("{suivi}")) {
+                        finalLore.addAll(plugin.getSuivis().lignes(viewer, auctionItem));
+                    } else if (line.contains("{ItemLore}")) {
+                        List<String> originalLore = ItemUtil.getItemLore(originalItemFromAuction);
+                        if (originalLore != null && !originalLore.isEmpty()) {
+                            finalLore.addAll(PlaceholderUtil.applyPlaceholdersInList(originalLore, placeholders));
+                        }
+                    } else {
+                        finalLore.add(PlaceholderUtil.applyPlaceholders(line, placeholders));
+                    }
+                }
+            }
+            meta.setLore(finalLore);
+            displayItem.setItemMeta(meta);
+        }
+        return displayItem;
     }
 
     private Map<String, String> getItemSpecificPlaceholders(AuctionItem auctionItem) {
@@ -195,13 +200,20 @@ public class BidHouseMenu extends AbstractMenu {
             int itemIndex = bidSlots.indexOf(slot);
             if (itemIndex >= 0 && itemIndex < currentBidPageItems.size()) {
                 AuctionItem auctionItem = currentBidPageItems.get(itemIndex);
-                handleBidItemClick(auctionItem, clickType);
+                handleBidItemClick(auctionItem, slot, clickType);
             }
         }
     }
 
-    private void handleBidItemClick(AuctionItem auctionItem, ClickType clickType) {
+    private void handleBidItemClick(AuctionItem auctionItem, int slot, ClickType clickType) {
         if (clickType.isRightClick()) {
+            // Suivre l'enchère : clic droit, Maj + clic droit pour le staff (le sien annule l'enchère)
+            if ((clickType.isShiftClick() || !SuiviEncheres.clicStaff(viewer)) && plugin.getSuivis().proposee(viewer, auctionItem)) {
+                if (plugin.getSuivis().basculer(viewer, auctionItem)) {
+                    inventory.setItem(slot, display(auctionItem, menuDefinition.getAuctionItemFormat()));
+                }
+                return;
+            }
             if (viewer.hasPermission("shauctions.cancel.others") && !auctionItem.getSellerUuid().equals(viewer.getUniqueId())) {
                 // Annulation staff : raison saisie dans un dialogue (clients 1.21.6+)...
                 DialogManager dialogs = plugin.getDialogManager();

@@ -133,6 +133,11 @@ public class DatabaseManager {
         return auctionCache;
     }
 
+    /** Table des enchères suivies, créée si elle manque. */
+    public void createFollows() throws SQLException {
+        shared.createFollows();
+    }
+
     /** Une connexion de la réserve, à rendre avec {@link #giveBack(Connection)}. Jamais sur le fil principal. */
     public Connection borrow() throws SQLException {
         return shared.getConnection();

@@ -100,6 +100,26 @@ class AuctionCacheTest {
     }
 
     @Test
+    void triParPrix() throws Exception {
+        UUID a = UUID.randomUUID();
+        long t = now();
+        long cher = insert(a, "SALE", t - 40, t + 3600);
+        long ancienne = insert(a, "SALE", t - 30, t + 3600);
+        long recente = insert(a, "SALE", t - 20, t + 3600);
+        long moinsCher = insert(a, "SALE", t - 10, t + 3600);
+        long enchere = insert(a, "BID", t, t + 3600);
+        sql("UPDATE shauctions_auctions SET price = 900 WHERE id = " + cher);
+        sql("UPDATE shauctions_auctions SET price = 5 WHERE id = " + moinsCher);
+        sql("UPDATE shauctions_auctions SET price = 1 WHERE id = " + enchere);
+        assertTrue(cache.reloadAll());
+        assertEquals(List.of(moinsCher, recente, ancienne), cache.getActiveAuctionsByPrice(1, 3).stream().map(AuctionItem::getId).toList(),
+            "du moins cher au plus cher, la plus récente d'abord à prix égal, sans les enchères");
+        assertEquals(List.of(cher), cache.getActiveAuctionsByPrice(2, 3).stream().map(AuctionItem::getId).toList());
+        options.put("display_options.auction_house_sort_order", "ASC");
+        assertEquals(moinsCher, cache.getActiveAuctionsByPrice(1, 1).getFirst().getId(), "l'ordre de la config n'y change rien");
+    }
+
+    @Test
     void changementsRelus() throws Exception {
         UUID a = UUID.randomUUID();
         long id = insert(a, "SALE", now(), now() + 3600);

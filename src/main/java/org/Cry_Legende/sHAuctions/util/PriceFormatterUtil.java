@@ -38,6 +38,16 @@ public class PriceFormatterUtil {
         return format;
     }
 
+    /** Nombre écrit à la française, deux décimales au plus : « 12 500,5 » (espace insécable entre les milliers). */
+    public static String french(double value) {
+        java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(Locale.ROOT);
+        symbols.setGroupingSeparator('\u00A0');
+        symbols.setDecimalSeparator(',');
+        DecimalFormat format = new DecimalFormat("#,##0.##", symbols);
+        format.setRoundingMode(java.math.RoundingMode.HALF_UP);
+        return format.format(value);
+    }
+
     public static String formatPrice(double price) {
         String base = formatter().format(price);
         // Pour les gros prix, ajouter une forme abrégée entre parenthèses (ex: "1,000,000,000 (1 Md)").

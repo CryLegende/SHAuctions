@@ -1,0 +1,137 @@
+{
+ "id": "minecraft:tripwire_hook",
+ "count": 1,
+ "components": {
+  "minecraft:custom_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Clé Ordinaire",
+     "color": "yellow",
+     "bold": false,
+     "italic": false,
+     "underlined": false,
+     "strikethrough": false,
+     "obfuscated": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Ces clés sont obtenables",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "en votant pour Skyhand !",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "» ",
+      "color": "dark_gray",
+      "bold": true,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "https://skyhand.fr/vote",
+      "color": "yellow",
+      "bold": false,
+      "italic": false,
+      "click_event": {
+       "url": "https://skyhand.fr/vote",
+       "action": "open_url"
+      }
+     },
+     {
+      "text": "",
+      "color": "yellow",
+      "bold": false,
+      "italic": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Clic droit sur la box ",
+      "color": "gray",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "Ordinaire",
+      "color": "yellow",
+      "italic": false
+     }
+    ]
+   }
+  ],
+  "minecraft:enchantments": {
+   "minecraft:luck_of_the_sea": 1
+  },
+  "minecraft:tooltip_display": {
+   "hidden_components": [
+    "minecraft:enchantments"
+   ]
+  },
+  "minecraft:custom_data": "{PublicBukkitValues:{\"shcrates:shcrates_keyid\":\"14660341-49c1-4ad0-a53f-c2e943292d4a\"}}"
+ },
+ "DataVersion": 5023
+}

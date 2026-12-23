@@ -82,6 +82,10 @@ sell_usage: '&7&l« &b&lSH &8&l» &7Usage: &b/hdv sell <prix> [durée] &7(ex: &b
   &7ou &b12 &7= 12h)'
 item_listed_successfully: '&7&l« &a&lSH &8&l» &7Votre item &a%item_name% &7a été mis
   en vente pour &a%price% &7pendant &a%duration%&7.'
+# Fenêtre de mise en vente (textes : dialogues.vente) : l'objet en main a changé avant la validation
+vente_objet_change: '&7&l« &c&lSH &8&l» &7L''objet dans votre main a &cchangé &7: recommencez.'
+# La même fenêtre pour un client sans dialogue : cette ligne dans le chat, les prix, puis sell_usage
+vente_prix_titre: '&7&l« &b&lSH &8&l» &7Prix de &b%objet% &7à l''hôtel des ventes :'
 
 # Messages pour les GUIs (les titres de GUI ne prennent généralement pas le préfixe chat)
 gui_title_main: '&1&lHôtel des Ventes &8(&7Page %page%/%total_pages%&8)'
@@ -106,6 +110,51 @@ gui_menu_missing: '&cErreur: La configuration du menu ''%menu%'' est introuvable
 gui_menu_not_direct: '&cLe menu ''%menu%'' n''est pas géré par ouverture directe.'
 gui_error_auction_house: '&cErreur interne du menu HDV. Veuillez réessayer.'
 gui_error_bid_house: '&cErreur interne du menu des enchères. Veuillez réessayer.'
+# Bouton de tri de l'hôtel des ventes (action TOGGLE_SORT du menu), selon le tri en cours
+tri_recent_name: '&eTri : &fles plus récentes'
+tri_recent_lore:
+  - ''
+  - '&8&l« &7Les dernières mises en vente'
+  - '&7sont en &epremier &8&l»'
+  - ''
+  - '&7&o(( &e&oCliquez pour trier par prix à l''unité &7&o))'
+tri_prix_name: '&aTri : &fles moins chères'
+tri_prix_lore:
+  - ''
+  - '&8&l« &7Du prix &ale plus bas &7au plus haut,'
+  - '&7compté &aà l''unité&7, pas à la pile &8&l»'
+  - ''
+  - '&7&o(( &e&oCliquez pour revenir aux plus récentes &7&o))'
+# Bouton de recherche du menu Historique (action SEARCH_HISTORY) : historique personnel, historique global, puis recherche
+# en cours (%texte% cherché, %nombre% de ventes trouvées) et recherche sans résultat
+historique_recherche_name: '&eRechercher'
+historique_recherche_lore:
+  - ''
+  - '&8&l« &7Retrouvez un objet ou un joueur'
+  - '&7dans vos &eventes &7et vos &eachats &8&l»'
+  - ''
+  - '&7&o(( &e&oCliquez pour chercher &7&o))'
+historique_recherche_globale_name: '&eRechercher'
+historique_recherche_globale_lore:
+  - ''
+  - '&8&l« &7Retrouvez un objet ou un joueur'
+  - '&7dans &etoutes les ventes &7du serveur &8&l»'
+  - ''
+  - '&7&o(( &e&oCliquez pour chercher &7&o))'
+historique_recherche_active_name: '&eRecherche : &f%texte%'
+historique_recherche_active_lore:
+  - ''
+  - '&8&l« &7Résultats : &e%nombre%&7, les plus'
+  - '&7proches en premier &8&l»'
+  - ''
+  - '&7&o(( &e&oClic gauche &7&opour chercher autre chose &7&o))'
+  - '&7&o(( &e&oClic droit &7&opour revenir à l''historique &7&o))'
+historique_recherche_vide_name: '&cAucun résultat'
+historique_recherche_vide_lore:
+  - ''
+  - '&8&l« &7Rien ne correspond à &f%texte% &8&l»'
+# La même recherche pour un client sans dialogue (%commande%)
+historique_recherche_commande: '&7&l« &e&lSH &8&l» &7Cherchez avec &e%commande% <texte>&7.'
 # Bouton de l'historique (staff) : passer à l'historique personnel ou global
 history_switch_personal_name: '&bVoir mon Historique Personnel'
 history_switch_personal_lore:
@@ -167,6 +216,22 @@ bid_limit_reached: '&7&l« &c&lSH &8&l» &7Vous avez atteint votre limite d''enc
 bid_time_extended: '&7&l« &e&lSH &8&l» &7Offre de dernière seconde : l''enchère est
   prolongée de &e%seconds%s&7.'
 
+# Enchères suivies (section encheres-suivies de config.yml). Lignes ajoutées sous une enchère ({suivi} du menu Enchères) :
+# %clic% = suivi_clic, ou suivi_clic_staff pour le staff (son clic droit annule l'enchère), %duree% = temps avant la fin
+suivi_clic: 'Clic droit'
+suivi_clic_staff: 'Maj + clic droit'
+suivi_lore_suivre:
+  - '&7&o(( &e&o%clic% &7&o: être prévenu %duree% avant la fin &7&o))'
+suivi_lore_suivie:
+  - '&a✔ Vous serez prévenu %duree% avant la fin'
+  - '&7&o(( &e&o%clic% &7&o: ne plus être prévenu &7&o))'
+suivi_maximum: '&7&l« &c&lSH &8&l» &7Vous suivez déjà &c%max% enchères&7, le maximum.'
+# Message de fin, cliquable en entier, et son survol (%item_name%, %temps% restant) : puis le même pour celui qui est en tête
+suivi_fin: "&7&l« &e&lSH &8&l» &7L'enchère que vous suivez finit dans &e%temps%&7.\n &8• &f%item_name% &e[Miser]"
+suivi_fin_survol: '&7Cliquez pour miser'
+suivi_fin_en_tete: "&7&l« &a&lSH &8&l» &7L'enchère que vous suivez finit dans &a%temps%&7.\n &8• &f%item_name% &8• &avous êtes en tête"
+suivi_fin_en_tete_survol: '&7Cliquez pour voir l''enchère'
+
 # Annonce d''enchère (proposée après la mise en enchère, via boutons cliquables)
 announce_prompt: '&7&l« &e&lSH &8&l» &7Souhaitez-vous annoncer votre enchère à tout
   le serveur ?'
@@ -219,6 +284,41 @@ dialogues:
     champ: '&7Je cherche...'
     valider: '&a&lPublier'
     annuler: '&c&lAnnuler'
+  # Mise en vente de l'objet en main : %quantite% et %objet% en main, %monnaie%, %unite% prix d'un seul, %total% prix de la
+  # pile en main à ce prix ; pour une vente passée, %vendus% objets pour %prix%, %age%. Clés en « -un » : un seul objet.
+  vente:
+    titre:
+      - '&7&l« &a&lSkyHand &8&l»'
+      - '&fMettre en vente &a%objet% &7x%quantite%'
+    plus-bas: '&7Le moins cher à l''HDV : &a%unite% %monnaie% l''unité &7(%total% les %quantite%)'
+    plus-bas-un: '&7Le moins cher à l''HDV : &a%unite% %monnaie%'
+    plus-bas-aucun: '&7Aucun autre en vente à l''HDV en ce moment'
+    dernieres: '&7Dernières ventes :'
+    derniere: '&8• &e%unite% %monnaie% l''unité &7(%vendus% pour %prix%), %age%'
+    derniere-un: '&8• &e%unite% %monnaie%&7, %age%'
+    dernieres-aucune: '&7Aucune vente passée de cet objet à l''HDV'
+    prix-inconnus: '&cLes prix du même objet ne sont pas disponibles pour le moment.'
+    champ-prix: '&fPrix des %quantite% objets ensemble'
+    champ-prix-un: '&fPrix'
+    champ-duree: '&fDurée'
+    valider: '&a&lMettre en vente'
+    annuler: '&c&lAnnuler'
+    # %min% et %max% : limites de prix de config.yml ; erreur-minimum sert quand il n'y a pas de maximum
+    erreur-prix: '&cPrix invalide : écrivez un nombre, par exemple 2500.'
+    erreur-limites: '&cLe prix doit être entre %min% et %max% %monnaie%.'
+    erreur-minimum: '&cLe prix doit être d''au moins %min% %monnaie%.'
+  # Recherche dans l'historique : ses ventes et ses achats (corps), ou tout l'historique du serveur (corps-global)
+  historique:
+    titre:
+      - '&7&l« &e&lSkyHand &8&l»'
+      - '&fRechercher dans l''historique'
+    corps:
+      - '&7Dans vos ventes et vos achats : un objet, même mal écrit, un enchantement ou le pseudo d''un joueur.'
+    corps-global:
+      - '&7Dans toutes les ventes du serveur : un objet, même mal écrit, un enchantement ou le pseudo d''un joueur.'
+    champ: '&fRecherche'
+    valider: '&a&lChercher'
+    annuler: '&cRetour'
   enchere:
     titre: '&#F9C572&lMiser sur cette enchère'
     corps:
@@ -327,6 +427,25 @@ date-invalide: 'Date invalide'
 # Menu Historique : {HistoryScope}, {SaleType} et nom d'un objet illisible
 historique-portee-globale: 'Global'
 historique-portee-personnelle: 'Personnel'
+historique-portee-recherche: '« %texte% »'
 historique-type-enchere: 'Enchère'
 historique-type-vente: 'Vente directe'
 historique-objet-vendu: 'Item Vendu'
+# Durées en toutes lettres (durée d'une vente, temps avant la fin d'une enchère) : le nombre est écrit devant
+duree-mots:
+  jour: 'jour'
+  jours: 'jours'
+  heure: 'heure'
+  heures: 'heures'
+  minute: 'minute'
+  minutes: 'minutes'
+  seconde: 'seconde'
+  secondes: 'secondes'
+# Âge d'une vente passée (%n% = nombre)
+il-y-a:
+  instant: 'à l''instant'
+  minutes: 'il y a %n% min'
+  heures: 'il y a %n% h'
+  jour: 'il y a 1 jour'
+  jours: 'il y a %n% jours'
+  mois: 'il y a %n% mois'

@@ -1,0 +1,147 @@
+{
+ "id": "minecraft:book",
+ "count": 1,
+ "components": {
+  "minecraft:custom_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Gods Rain I",
+     "color": "yellow",
+     "bold": true,
+     "italic": false,
+     "underlined": true,
+     "strikethrough": false,
+     "obfuscated": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   "",
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "« ",
+      "color": "dark_gray",
+      "bold": true,
+      "italic": false
+     },
+     {
+      "text": "Chance de provoquer une pluie",
+      "color": "gray",
+      "bold": false,
+      "italic": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "de flèches sur l'ennemi. ",
+      "color": "gray",
+      "italic": false
+     },
+     {
+      "text": "»",
+      "color": "dark_gray",
+      "bold": true,
+      "italic": false
+     }
+    ]
+   },
+   "",
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Enchantement pour: ",
+      "color": "white",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "Plastron",
+      "color": "yellow",
+      "italic": false
+     }
+    ]
+   },
+   "",
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Taux de réussite: ",
+      "color": "green",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "87%",
+      "color": "dark_green",
+      "italic": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Taux de destruction: ",
+      "color": "red",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "13%",
+      "color": "dark_red",
+      "italic": false
+     }
+    ]
+   },
+   "",
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "(( ",
+      "color": "dark_gray",
+      "bold": false,
+      "italic": true,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "Placez sur l'item à enchanter ",
+      "color": "gray",
+      "italic": true
+     },
+     {
+      "text": "))",
+      "color": "dark_gray",
+      "italic": true
+     }
+    ]
+   }
+  ],
+  "minecraft:custom_model_data": {
+   "floats": [
+    0.0
+   ]
+  },
+  "minecraft:custom_data": "{PublicBukkitValues:{\"advancedenchantments:ae_book\":\"godrain\",\"advancedenchantments:ae_book_failure\":87,\"advancedenchantments:ae_book_level\":1,\"advancedenchantments:ae_book_success\":13}}"
+ },
+ "DataVersion": 5023
+}

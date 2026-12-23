@@ -5,6 +5,7 @@ import org.Cry_Legende.sHAuctions.SHAuctions;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.function.UnaryOperator;
 
 public class TimeUtil {
 
@@ -50,6 +51,52 @@ public class TimeUtil {
             sb.append(sb.isEmpty() ? "" : " ").append(seconds).append(secondSuffix);
         }
         return sb.toString();
+    }
+
+    /** Durée en toutes lettres (« 2 minutes », « 1 heure 30 minutes »), mots de messages.yml. */
+    public static String words(long seconds) {
+        return words(seconds, TimeUtil::word);
+    }
+
+    /** Âge d'un instant (secondes Unix) : « à l'instant », « il y a 2 h », textes de messages.yml. */
+    public static String ago(long unixSeconds) {
+        return ago(unixSeconds, System.currentTimeMillis() / 1000L, TimeUtil::word);
+    }
+
+    private static String word(String key) {
+        return SHAuctions.getInstance().getMessageManager().getRaw(key, "");
+    }
+
+    /** Deux unités au plus ; à partir d'une minute, une minute commencée compte. */
+    static String words(long seconds, UnaryOperator<String> texts) {
+        long s = Math.max(0, seconds);
+        if (s < 60) {
+            return unit(s, "seconde", texts);
+        }
+        long minutes = (s + 59) / 60;
+        long days = minutes / 1440;
+        long hours = minutes % 1440 / 60;
+        long rest = minutes % 60;
+        if (days > 0) {
+            return unit(days, "jour", texts) + (hours > 0 ? " " + unit(hours, "heure", texts) : "");
+        }
+        if (hours > 0) {
+            return unit(hours, "heure", texts) + (rest > 0 ? " " + unit(rest, "minute", texts) : "");
+        }
+        return unit(minutes, "minute", texts);
+    }
+
+    private static String unit(long n, String unit, UnaryOperator<String> texts) {
+        return n + " " + texts.apply("duree-mots." + unit + (n > 1 ? "s" : ""));
+    }
+
+    static String ago(long unixSeconds, long now, UnaryOperator<String> texts) {
+        long minutes = Math.max(0, now - unixSeconds) / 60;
+        long hours = minutes / 60;
+        long days = hours / 24;
+        long n = days >= 60 ? days / 30 : days > 0 ? days : hours > 0 ? hours : minutes;
+        String unit = minutes == 0 ? "instant" : days >= 60 ? "mois" : days > 1 ? "jours" : days == 1 ? "jour" : hours > 0 ? "heures" : "minutes";
+        return texts.apply("il-y-a." + unit).replace("%n%", String.valueOf(n));
     }
 
     // Formateur de date de config.yml (date_format), refait seulement quand le motif change ; sûr entre fils

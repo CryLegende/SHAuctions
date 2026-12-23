@@ -95,7 +95,9 @@ public class MenuRefreshListener implements Listener {
                 int newTotalPages = ahMenu.getTotalPages(); // totalPages est mis à jour dans preparePageData
 
                 // Si la page 1 est affectée par un nouvel item (tri DESC) ou si les pages changent
-                if ((oldCurrentPage == 1 && sortIsDesc) || oldTotalPages != newTotalPages || oldCurrentPage > newTotalPages) {
+                // Trié par prix, le nouvel objet peut tomber sur n'importe quelle page
+                boolean affected = ahMenu.isPriceSort() ? ahMenu.isPageOutdated() : oldCurrentPage == 1 && sortIsDesc;
+                if (affected || oldTotalPages != newTotalPages || oldCurrentPage > newTotalPages) {
                     scheduleMenuRefresh(ahMenu);
                 }
                 // Remettre la page à son état d'avant preparePageData si on ne rafraichit pas,

@@ -1,0 +1,96 @@
+{
+ "id": "minecraft:experience_bottle",
+ "count": 1,
+ "components": {
+  "minecraft:custom_name": {
+   "text": "",
+   "extra": [
+    {
+     "text": "Experience ",
+     "color": "green",
+     "bold": true,
+     "italic": false,
+     "underlined": false,
+     "strikethrough": false,
+     "obfuscated": false
+    },
+    {
+     "text": "(Clic droit)",
+     "color": "gray",
+     "bold": false,
+     "italic": false
+    }
+   ]
+  },
+  "minecraft:lore": [
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Experience condensée en bouteille",
+      "color": "white",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     }
+    ]
+   },
+   "",
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Valeur: ",
+      "color": "green",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "1,000 EXP",
+      "color": "gray",
+      "italic": false
+     }
+    ]
+   },
+   {
+    "text": "",
+    "extra": [
+     {
+      "text": "Enchanteur: ",
+      "color": "green",
+      "bold": false,
+      "italic": false,
+      "underlined": false,
+      "strikethrough": false,
+      "obfuscated": false
+     },
+     {
+      "text": "JoueurB",
+      "color": "gray",
+      "italic": false
+     }
+    ]
+   }
+  ],
+  "minecraft:custom_model_data": {
+   "floats": [
+    0.0
+   ]
+  },
+  "minecraft:enchantments": {
+   "minecraft:unbreaking": 1
+  },
+  "minecraft:tooltip_display": {
+   "hidden_components": [
+    "minecraft:enchantments"
+   ]
+  },
+  "minecraft:custom_data": "{bCraft:1b,bWithdrawXp:1000.0d}"
+ },
+ "DataVersion": 5023
+}

@@ -1,0 +1,181 @@
+# ======================================================================== #
+# Quand deux objets comptent comme le même objet pour comparer leurs prix (fenêtre de mise en vente : le moins cher
+# en vente et les dernières ventes). Chaque famille donne :
+#   materiaux  Identifiants d'objet acceptés (facultatif, tous si absent).
+#   si         Chemins qui doivent exister (« * ») ou valoir une valeur précise.
+#   identite   Chemins dont les valeurs font l'identité : deux objets de même famille, même identifiant d'objet
+#              et mêmes valeurs sont le même objet, même si leur nom ou leur description diffère.
+#   anciens-chemins  (facultatif) Pour un chemin de « si » ou de « identite », celui où l'ancienne forme du même
+#              objet range la même valeur. Il est lu quand le chemin manque : l'ancien et le nouvel objet sont le même.
+# La première famille qui reconnaît un objet gagne. Un objet qu'aucune famille ne reconnaît est comparé à l'identique,
+# sauf la quantité et les chemins de « ignorer-partout ».
+#
+# Un chemin descend dans l'objet tel que le serveur l'écrit (components/…), les données des plugins comprises,
+# par exemple components/minecraft:custom_data/PublicBukkitValues/shcrates:shcrates_keyid. La commande
+# /iteminfo montre aux membres du staff ce chemin pour l'objet en main.
+# /shauctions reload relit ce fichier.
+# ======================================================================== #
+
+# Ce qui ne change pas l'objet : l'usure, le coût de réparation et le nom donné à l'enclume.
+ignorer-partout:
+  - "components/minecraft:damage"
+  - "components/minecraft:repair_cost"
+  - "components/minecraft:custom_name"
+
+# Lignes de description qui ne comptent pas : une ligne dont tout le texte correspond à l'une de ces expressions est
+# ignorée. Par défaut, la ligne « 1000 Niv. d'île » montrée sur les objets, qu'un objet passé par le mode créatif a
+# parfois gardée pour de vrai.
+ignorer-lignes:
+  - "[0-9][0-9 .,kKmM]* Niv\\. d'île"
+
+familles:
+  # Coffre boutique des shops joueurs : son niveau
+  coffres-boutique:
+    materiaux:
+      - CHEST
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shshopjoueur:niveau": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shshopjoueur:niveau"
+
+  # Clé de box
+  cles:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shcrates:shcrates_keyid": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shcrates:shcrates_keyid"
+
+  # Lucky block
+  lucky-blocks:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shluckyblocks:couleur": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shluckyblocks:couleur"
+    # Un lucky block pas encore remplacé par l'objet actuel garde sa couleur sous sa marque d'avant
+    anciens-chemins:
+      "components/minecraft:custom_data/PublicBukkitValues/shluckyblocks:couleur": "components/minecraft:custom_data/luckyblock_type"
+
+  # Spawner
+  spawners:
+    materiaux:
+      - SPAWNER
+    si:
+      "components/minecraft:block_entity_data/SpawnData/entity/id": "*"
+    identite:
+      - "components/minecraft:block_entity_data/SpawnData/entity/id"
+
+  # Fiole d'XP
+  fioles-xp:
+    si:
+      "components/minecraft:custom_data/bWithdrawXp": "*"
+    identite:
+      - "components/minecraft:custom_data/bWithdrawXp"
+
+  # Fiole d'XP (enchantements)
+  fioles-xp-enchantements:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:worth": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:worth"
+
+  # Chèque
+  cheques:
+    si:
+      "components/minecraft:custom_data/bCashNote": "*"
+    identite:
+      - "components/minecraft:custom_data/bCashNote"
+      # La description dit qui a fait le chèque (« Fait par ») : un chèque du même montant fait par un autre joueur
+      # n’est pas le même objet (sinon /cheque 102 imite un jeton de 96,90 vendu cher par son auteur).
+      - "components/minecraft:lore"
+
+  # Coffre amélioré
+  coffres-ameliores:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shcoffres:type": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shcoffres:type"
+    # Les coffres d'avant SHCoffres rangent leur type ailleurs : petit, moyen, grand, collecteur-petit…
+    anciens-chemins:
+      "components/minecraft:custom_data/PublicBukkitValues/shcoffres:type": "components/minecraft:custom_data/AdvancedChest"
+
+  # SellStick
+  sellsticks:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shshop:baton": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shshop:baton"
+      - "components/minecraft:custom_data/PublicBukkitValues/shshop:utilisations"
+    # Un bâton pas encore refait par la boutique garde son id et ses utilisations à la racine de ses données
+    anciens-chemins:
+      "components/minecraft:custom_data/PublicBukkitValues/shshop:baton": "components/minecraft:custom_data/tool-type"
+      "components/minecraft:custom_data/PublicBukkitValues/shshop:utilisations": "components/minecraft:custom_data/tool-uses"
+
+  # Bon
+  bons:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shvouchers:bon": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shvouchers:bon"
+    # Un bon pas encore remplacé par le bon actuel garde son identifiant sous sa marque d'avant
+    anciens-chemins:
+      "components/minecraft:custom_data/PublicBukkitValues/shvouchers:bon": "components/minecraft:custom_data/PublicBukkitValues/crazyvouchers:crazyvouchers_voucher_item"
+
+  # Ancre de téléportation
+  ancres:
+    materiaux:
+      - RESPAWN_ANCHOR
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shanchors:ancre": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shanchors:ancre"
+    # Les ancres d'avant la marque de SHAnchors se reconnaissent à leur Solidité, comme dans SHAnchors
+    anciens-chemins:
+      "components/minecraft:custom_data/PublicBukkitValues/shanchors:ancre": "components/minecraft:enchantments/minecraft:unbreaking"
+
+  # Boule de neige magique
+  boules-de-neige:
+    materiaux:
+      - SNOWBALL
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/shchristmaspresents:xmas_special_snowball": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/shchristmaspresents:xmas_special_snowball"
+
+  # Livre d'enchantement
+  livres-enchantements:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:ae_book": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:ae_book"
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:ae_book_level"
+      # Taux de réussite et de destruction : un livre à 13 % ne vaut pas un livre à 87 %
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:ae_book_success"
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:ae_book_failure"
+
+  # Livre mystère
+  livres-mysteres:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:rcbook_new": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/advancedenchantments:rcbook_new"
+
+  # Étiquette
+  etiquettes:
+    si:
+      "components/minecraft:custom_data/ItemTagType": "*"
+    identite:
+      - "components/minecraft:custom_data/ItemTagType"
+
+  # Bloc décoratif
+  blocs-decoratifs:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/blockdisplaycreator:custom-block-material": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/blockdisplaycreator:custom-block-material"
+
+  # Ancienne décoration
+  anciennes-decorations:
+    si:
+      "components/minecraft:custom_data/PublicBukkitValues/furniturelib:model": "*"
+    identite:
+      - "components/minecraft:custom_data/PublicBukkitValues/furniturelib:model"
