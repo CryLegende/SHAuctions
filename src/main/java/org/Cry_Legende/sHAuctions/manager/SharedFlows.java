@@ -311,7 +311,7 @@ public final class SharedFlows {
         }
         int wanted = itemToSell.getAmount();
         int missing = fils.principal(() -> {
-            if (!seller.isOnline()) {
+            if (!Fils.present(seller)) {
                 return wanted;
             }
             int left = seller.getInventory().removeItem(itemToSell.clone()).values().stream().mapToInt(ItemStack::getAmount).sum();
@@ -412,7 +412,7 @@ public final class SharedFlows {
         // 2. Argent (fil principal) : l'acheteur paie, le vendeur est payé ; un échec rend tout et libère la réservation
         OfflinePlayer seller = Bukkit.getOfflinePlayer(auction.getSellerUuid());
         Boolean sellerOnline = fils.principal(() -> {
-            if (!buyer.isOnline()) {
+            if (!Fils.present(buyer)) {
                 return null;
             }
             if (!economy().withdraw(buyer, price)) {
@@ -460,7 +460,7 @@ public final class SharedFlows {
         // 4. Livraison et avis (fil principal) ; un acheteur parti entre-temps reçoit l'objet dans ses invendus
         boolean delivered = fils.principal(() -> {
             am.invalidateDialogs(auctionId);
-            if (!buyer.isOnline()) {
+            if (!Fils.present(buyer)) {
                 return false;
             }
             boolean sentToExpired = false;

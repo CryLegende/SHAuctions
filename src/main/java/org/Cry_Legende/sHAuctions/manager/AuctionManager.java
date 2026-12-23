@@ -511,7 +511,7 @@ public class AuctionManager {
             return;
         }
         boolean given = fils.principal(() -> {
-            if (!player.isOnline()) {
+            if (!Fils.present(player)) {
                 return false;
             }
             // Lot d'une enchère du serveur : ses commandes, jamais l'objet affiché

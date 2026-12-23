@@ -122,7 +122,7 @@ public class GUIManager {
      * @param search           texte cherché, null pour tout l'historique
      */
     public void openSalesHistoryMenu(Player player, int page, boolean global, UUID targetPlayerUuid, String search, boolean navigation) {
-        SalesHistoryMenu menu = new SalesHistoryMenu(plugin, this, player, global, targetPlayerUuid, search);
+        SalesHistoryMenu menu = new SalesHistoryMenu(plugin, this, player, global, targetPlayerUuid, FenetreRecherche.couper(plugin, search));
         menu.setCurrentPage(page);
         menu.open(navigation);
     }

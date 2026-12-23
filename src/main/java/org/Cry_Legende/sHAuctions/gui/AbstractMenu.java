@@ -86,9 +86,9 @@ public abstract class AbstractMenu implements InventoryHolder {
             return;
         }
         if (readsDatabase()) {
-            // Lu hors du fil principal, affiché au tick suivant
+            // Lu hors du fil principal, une lecture à la fois par joueur, affiché au tick suivant
             org.Cry_Legende.sHAuctions.util.Fils fils = plugin.getFils();
-            fils.flux(() -> {
+            fils.lire(viewer.getUniqueId(), () -> {
                 loadData();
                 fils.plusTard(() -> show(navigation));
             });

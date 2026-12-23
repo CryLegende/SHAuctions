@@ -29,8 +29,8 @@ public final class FenetreRecherche {
         MessageManager messages = plugin.getMessageManager();
         List<List<Component>> blocs = List.of(messages.renderedList("dialogues.historique.titre", Map.of()),
             messages.renderedList(global ? "dialogues.historique.corps-global" : "dialogues.historique.corps", Map.of()));
-        int longueur = Math.clamp(plugin.getConfigManager().getInt("recherche-historique.longueur-max", 40), 3, 100);
-        String initial = texte == null ? "" : texte.substring(0, Math.min(texte.length(), longueur));
+        int longueur = longueur(plugin);
+        String initial = texte == null ? "" : couper(plugin, texte);
         DialogInput champ = DialogInput.text(CHAMP, messages.rendered("dialogues.historique.champ", Map.of()))
             .width(Fenetre.LARGEUR).maxLength(longueur).initial(initial).build();
         boolean affichee = Fenetre.afficher(plugin, spectateur, blocs, List.of(champ), messages.rendered("dialogues.historique.valider", Map.of()),
@@ -43,6 +43,15 @@ public final class FenetreRecherche {
             spectateur.closeInventory();
             messages.sendMessage(spectateur, "historique_recherche_commande", Map.of("commande", global ? "/hdv history global" : "/hdv history"));
         }
+    }
+
+    private static int longueur(SHAuctions plugin) {
+        return Math.clamp(plugin.getConfigManager().getInt("recherche-historique.longueur-max", 40), 3, 100);
+    }
+
+    /** Le texte cherché, à la longueur de la fenêtre, qu'il vienne d'elle ou de la commande ; {@code null} : pas de recherche. */
+    public static String couper(SHAuctions plugin, String texte) {
+        return texte == null ? null : texte.substring(0, Math.min(texte.length(), longueur(plugin))).trim();
     }
 
     private static void montrer(SHAuctions plugin, Player spectateur, boolean global, UUID joueur, String texte) {

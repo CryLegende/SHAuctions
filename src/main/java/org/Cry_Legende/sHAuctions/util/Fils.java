@@ -1,9 +1,11 @@
 package org.Cry_Legende.sHAuctions.util;
 
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
@@ -29,6 +31,7 @@ public final class Fils {
     private final Thread principal;
     private final ConcurrentLinkedQueue<Runnable> file = new ConcurrentLinkedQueue<>();
     private final ExecutorService flux = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("SHAuctions-flux-", 0).factory());
+    private final Lectures lectures = new Lectures(this::flux, this::noter);
     private BukkitTask tache;
 
     /** À créer dans {@code onEnable}, donc sur le fil principal. */
@@ -39,6 +42,14 @@ public final class Fils {
 
     public void demarrer() {
         tache = Bukkit.getScheduler().runTaskTimer(plugin, this::vider, 1L, 1L);
+    }
+
+    /**
+     * Ce joueur est encore celui qui joue. {@code isOnline()} ne compare que l'identifiant : après une reconnexion, il répond vrai pour
+     * l'ancien objet, dont l'inventaire n'est plus à personne. À demander sur le fil principal avant de toucher à ses objets.
+     */
+    public static boolean present(Player joueur) {
+        return Bukkit.getPlayer(joueur.getUniqueId()) == joueur;
     }
 
     public boolean surPrincipal() {
@@ -52,12 +63,21 @@ public final class Fils {
                 try {
                     travail.run();
                 } catch (Throwable t) {
-                    plugin.getLogger().log(Level.SEVERE, "Erreur dans un traitement de l'HDV", t);
+                    noter(t);
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {
             plugin.getLogger().warning("HDV en cours d'arrêt : traitement refusé.");
         }
+    }
+
+    /** Lecture d'un menu, hors du fil principal : une seule à la fois par joueur, la dernière demandée passe toujours. */
+    public void lire(UUID joueur, Runnable lecture) {
+        lectures.demander(joueur, lecture);
+    }
+
+    private void noter(Throwable erreur) {
+        plugin.getLogger().log(Level.SEVERE, "Erreur dans un traitement de l'HDV", erreur);
     }
 
     /**
