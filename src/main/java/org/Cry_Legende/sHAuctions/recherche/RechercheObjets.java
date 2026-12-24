@@ -2,7 +2,7 @@ package org.Cry_Legende.sHAuctions.recherche;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.Cry_Legende.sHAuctions.FichierConfig;
+import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHAuctions.config.ConfigLoadException;
 import org.bukkit.Material;
 import org.bukkit.block.CreatureSpawner;

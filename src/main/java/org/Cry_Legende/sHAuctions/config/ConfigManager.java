@@ -2,8 +2,8 @@ package org.Cry_Legende.sHAuctions.config;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
-import org.Cry_Legende.sHAuctions.FichierConfig;
-import org.Cry_Legende.sHAuctions.NomsJeu;
+import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.Material;
 import org.bukkit.Sound;

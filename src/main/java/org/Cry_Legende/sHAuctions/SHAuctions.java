@@ -35,6 +35,7 @@ import org.Cry_Legende.sHAuctions.util.Fils;
 import org.Cry_Legende.sHAuctions.util.SerializationUtil;
 import org.Cry_Legende.sHAuctions.vente.FenetreVente;
 
+import org.Cry_Legende.socle.DialogBlindness;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;

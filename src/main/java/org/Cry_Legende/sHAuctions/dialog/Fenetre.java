@@ -11,7 +11,7 @@ import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickCallback;
-import org.Cry_Legende.sHAuctions.DialogBlindness;
+import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;

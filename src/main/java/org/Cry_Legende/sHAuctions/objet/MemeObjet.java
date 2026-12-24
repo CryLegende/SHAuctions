@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHAuctions.objet;
 
-import org.Cry_Legende.sHAuctions.FichierConfig;
+import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHAuctions.config.ConfigLoadException;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
