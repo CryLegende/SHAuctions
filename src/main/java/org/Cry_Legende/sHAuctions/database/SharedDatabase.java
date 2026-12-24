@@ -18,7 +18,7 @@ import java.util.logging.Logger;
  * dans plugin.yml.
  *
  * <p>Les annonces portent un jeton de réservation ({@code claim_token}) : une annonce réservée est invisible et ne
- * peut être ni achetée, ni annulée, ni expirée par un autre serveur. C'est la base qui décide qui agit.</p>
+ * peut être ni achetée, ni annulée, ni expirée par une autre opération. C'est la base qui décide qui agit.</p>
  */
 public final class SharedDatabase {
 
@@ -28,6 +28,8 @@ public final class SharedDatabase {
     public static final String WANTED = "shauctions_wanted";
     public static final String BIDS = "shauctions_bids";
     public static final String FOLLOWS = "shauctions_follows";
+    /** Écrit dans les colonnes claimed_by et server : la base ne sert qu'à un serveur. */
+    public static final String SERVER = "local";
     private static final String STATE = "shauctions_state";
 
     private final Logger logger;

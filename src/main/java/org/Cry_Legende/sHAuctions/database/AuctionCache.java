@@ -19,8 +19,7 @@ import java.util.logging.Logger;
  * Les annonces en cours, en mémoire, objets déjà lus : les menus, les dialogues et les limites de mise en vente les
  * lisent sans jamais toucher à la base, depuis n'importe quel fil.
  * <p>
- * La base reste la référence. Chaque changement fait par ce serveur ou annoncé par un autre ({@link #reload(long)}) relit
- * la ligne concernée, et tout est relu à chaque passage complet de la tâche des échéances ({@link #reloadAll()}). Ces
+ * La base reste la référence. Chaque changement ({@link #reload(long)}) relit la ligne concernée, et tout est relu à chaque passage complet de la tâche des échéances ({@link #reloadAll()}). Ces
  * relectures se font hors du fil principal.
  * Les écritures de l'interface passent par la base, puis relisent la ligne.
  */
@@ -138,7 +137,7 @@ public final class AuctionCache implements AuctionDAO {
         }
     }
 
-    /** L'annonce n'est plus en vente (retirée par ce serveur) : elle sort du cache sans relecture. */
+    /** L'annonce n'est plus en vente : elle sort du cache sans relecture. */
     public void forget(long id) {
         apply(id, null, System.nanoTime());
     }

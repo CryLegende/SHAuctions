@@ -1,7 +1,5 @@
 package org.Cry_Legende.sHAuctions.manager;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
@@ -20,7 +18,6 @@ import org.Cry_Legende.sHAuctions.event.AuctionItemExpiredEvent;
 import org.Cry_Legende.sHAuctions.event.AuctionItemPurchasedEvent;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.Cry_Legende.sHAuctions.model.ExpiredItem;
-import org.Cry_Legende.sHAuctions.network.NetBus;
 import org.Cry_Legende.sHAuctions.util.Fils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -28,7 +25,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,44 +58,18 @@ public final class SharedFlows {
     public static final long ITEM_NOT_REMOVED = -2;
     /** Une réservation plus vieille que ce délai est orpheline (serveur arrêté au milieu d'une opération). */
     private static final long STALE_SECONDS = 600;
-    private static final String LEADER_TASK = "shauctions-echeances";
 
     private final SHAuctions plugin;
     private final AuctionManager am;
-    private final NetBus bus;
     private final MariaAuctionDAO auctions;
-    private final String channel;
     private final Fils fils;
     private final Set<Long> staleWarned = ConcurrentHashMap.newKeySet();
-    private NetBus.Leader leader;
 
-    public SharedFlows(SHAuctions plugin, AuctionManager am, NetBus bus, MariaAuctionDAO auctions, String channel) {
+    public SharedFlows(SHAuctions plugin, AuctionManager am, MariaAuctionDAO auctions) {
         this.plugin = plugin;
         this.am = am;
-        this.bus = bus;
         this.auctions = auctions;
-        this.channel = channel;
         this.fils = plugin.getFils();
-    }
-
-    public void enable() {
-        bus.listen(channel, this::onMessage);
-        leader = bus.leader(LEADER_TASK,
-            () -> plugin.getLogger().info("Ce serveur règle les échéances de l'HDV pour tout le réseau."),
-            () -> plugin.getLogger().info("Ce serveur ne règle plus les échéances de l'HDV."));
-    }
-
-    public void disable() {
-        if (leader != null) {
-            leader.release();
-            leader = null;
-        }
-    }
-
-    /** Vrai si ce serveur règle les échéances. */
-    public boolean isExpiryOwner() {
-        NetBus.Leader current = leader;
-        return current != null && current.isLeader();
     }
 
     private ConfigManager config() {
@@ -134,163 +104,25 @@ public final class SharedFlows {
         return player != null && player.isOnline() ? player : null;
     }
 
-    /** Connecté sur un autre serveur du réseau. */
-    private boolean elsewhere(UUID uuid) {
-        if (uuid == null || local(uuid) != null) {
-            return false;
-        }
-        String server = bus.serverOf(uuid);
-        return server != null && !server.equals(bus.serverName());
-    }
-
-    private boolean onlineAnywhere(UUID uuid) {
-        return local(uuid) != null || elsewhere(uuid);
-    }
-
-    // ------------------------------------------------------------------ bus
-
     /**
-     * Message à un joueur : direct s'il est ici, par le bus s'il est sur un autre serveur, rien s'il est hors ligne.
-     * Fil principal.
+     * Message et son à un joueur connecté, rien s'il est hors ligne. Fil principal.
      *
      * @param soundKey clé de config du son (misc.sound_on_...), ou null
      */
     private void notify(UUID target, String key, Map<String, String> placeholders, String soundKey) {
         Player player = local(target);
-        if (player != null) {
-            messages().sendMessage(player, key, placeholders);
-            if (soundKey != null) {
-                am.playSound(player, config().getString(soundKey));
-            }
+        if (player == null) {
             return;
         }
-        if (!elsewhere(target)) {
-            return;
-        }
-        JsonObject o = new JsonObject();
-        o.addProperty("type", "notice");
-        o.addProperty("uuid", target.toString());
-        o.addProperty("key", key);
-        JsonObject ph = new JsonObject();
-        placeholders.forEach(ph::addProperty);
-        o.add("ph", ph);
+        messages().sendMessage(player, key, placeholders);
         if (soundKey != null) {
-            o.addProperty("sound", soundKey);
+            am.playSound(player, config().getString(soundKey));
         }
-        bus.publish(channel, o);
     }
 
-    /**
-     * Une annonce a changé : le cache la relit (fil de flux), puis les autres serveurs sont prévenus pour leurs menus.
-     */
-    private void changed(String kind, long id, UUID seller, UUID buyer) {
+    /** Une annonce a changé en base : la liste en mémoire la relit (fil de flux). */
+    private void changed(long id) {
         plugin.getDatabaseManager().getAuctionCache().reload(id);
-        JsonObject o = new JsonObject();
-        o.addProperty("type", "changed");
-        o.addProperty("kind", kind);
-        o.addProperty("id", id);
-        o.addProperty("seller", seller.toString());
-        if (buyer != null) {
-            o.addProperty("buyer", buyer.toString());
-        }
-        bus.publish(channel, o);
-    }
-
-    /** Annonce d'une enchère sur les autres serveurs. */
-    void announce(String sellerName, AuctionItem auction) {
-        String item = auction.getItemSerialized();
-        if (item == null) {
-            return;
-        }
-        JsonObject o = new JsonObject();
-        o.addProperty("type", "announce");
-        o.addProperty("seller", sellerName);
-        o.addProperty("sellerUuid", auction.getSellerUuid().toString());
-        o.addProperty("id", auction.getId());
-        o.addProperty("price", auction.getPrice());
-        o.addProperty("expire", auction.getExpireTimestamp());
-        o.addProperty("kind", auction.getType());
-        o.addProperty("item", item);
-        bus.publish(channel, o);
-    }
-
-    /** Nouvelle annonce du serveur (fil de flux) : cache, menus ouverts et annonce sur les autres serveurs. */
-    public void serverListed(AuctionItem auction) {
-        changed("listed", auction.getId(), auction.getSellerUuid(), null);
-        announce(auction.getSellerName(), auction);
-    }
-
-    /** Message à tous les joueurs des autres serveurs (résultat d'une enchère du serveur). */
-    public void broadcast(String key, Map<String, String> placeholders) {
-        JsonObject o = new JsonObject();
-        o.addProperty("type", "broadcast");
-        o.addProperty("key", key);
-        JsonObject ph = new JsonObject();
-        placeholders.forEach(ph::addProperty);
-        o.add("ph", ph);
-        bus.publish(channel, o);
-    }
-
-    /** Message d'un autre serveur (fil principal). */
-    private void onMessage(JsonObject o) {
-        String type = text(o, "type");
-        if (type == null) {
-            return;
-        }
-        try {
-            switch (type) {
-                case "notice" -> {
-                    Player player = local(UUID.fromString(text(o, "uuid")));
-                    if (player == null) {
-                        return;
-                    }
-                    messages().sendMessage(player, text(o, "key"), placeholders(o));
-                    String sound = text(o, "sound");
-                    if (sound != null) {
-                        am.playSound(player, config().getString(sound));
-                    }
-                }
-                case "changed" -> {
-                    String buyer = text(o, "buyer");
-                    long id = o.get("id").getAsLong();
-                    UUID seller = UUID.fromString(text(o, "seller"));
-                    UUID buyerUuid = buyer == null ? null : UUID.fromString(buyer);
-                    String kind = text(o, "kind");
-                    // relue hors du fil principal, puis les menus ouverts ici se rafraîchissent
-                    fils.flux(() -> {
-                        plugin.getDatabaseManager().getAuctionCache().reload(id);
-                        fils.plusTard(() -> plugin.getMenuRefreshListener().refreshFromNetwork(kind, id, seller, buyerUuid));
-                    });
-                }
-                case "announce" -> {
-                    long expire = o.has("expire") ? o.get("expire").getAsLong() : 0L;
-                    String kind = text(o, "kind") != null ? text(o, "kind") : AuctionItem.TYPE_BID;
-                    AuctionItem auction = new AuctionItem(o.get("id").getAsLong(), UUID.fromString(text(o, "sellerUuid")), text(o, "seller"),
-                        text(o, "item"), o.get("price").getAsDouble(), 0L, expire, kind, -1, null, null);
-                    am.sendBidAnnouncement(text(o, "seller"), auction);
-                }
-                case "broadcast" -> plugin.getServerAuctions().broadcastLocal(text(o, "key"), placeholders(o));
-                default -> {
-                    // type inconnu : message d'une version plus récente, ignoré
-                }
-            }
-        } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "Message réseau de l'HDV illisible : " + o, e);
-        }
-    }
-
-    private static Map<String, String> placeholders(JsonObject o) {
-        Map<String, String> ph = new HashMap<>();
-        if (o.has("ph") && o.get("ph").isJsonObject()) {
-            for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("ph").entrySet()) {
-                ph.put(e.getKey(), e.getValue().getAsString());
-            }
-        }
-        return ph;
-    }
-
-    private static String text(JsonObject o, String key) {
-        return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString() : null;
     }
 
     // ------------------------------------------------------------------ mise en vente
@@ -305,7 +137,7 @@ public final class SharedFlows {
      */
     long list(Player seller, ItemStack itemToSell, double price, long duration, String type) {
         String token = UUID.randomUUID().toString();
-        long id = auctions.insertListing(seller.getUniqueId(), seller.getName(), itemToSell, price, duration, type, token, bus.serverName());
+        long id = auctions.insertListing(seller.getUniqueId(), seller.getName(), itemToSell, price, duration, type, token);
         if (id == -1) {
             return -1;
         }
@@ -338,7 +170,7 @@ public final class SharedFlows {
             plugin.getLogger().severe("Listing " + id + " by " + seller.getName() + " could not be published (database); item given back.");
             return -1;
         }
-        changed("listed", id, seller.getUniqueId(), null);
+        changed(id);
         return id;
     }
 
@@ -386,11 +218,11 @@ public final class SharedFlows {
     }
 
     private void purchaseFlow(Player buyer, long auctionId) {
-        // 1. Réservation : un seul acheteur, un seul serveur l'obtient
+        // 1. Réservation : un seul acheteur l'obtient
         String token = UUID.randomUUID().toString();
         AuctionItem auction;
         try {
-            auction = auctions.claimForPurchase(auctionId, token, bus.serverName());
+            auction = auctions.claimForPurchase(auctionId, token);
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Purchase of auction " + auctionId + " by " + buyer.getName() + ": reservation failed", e);
             fils.principal(() -> messages().sendMessage(buyer, "generic_error_occurred", detail("base")));
@@ -435,7 +267,7 @@ public final class SharedFlows {
 
         // 3. Annonce supprimée et vente écrite ensemble
         String itemName = am.getItemNameForMessage(item);
-        boolean sellerNotified = server || sellerOnline || elsewhere(auction.getSellerUuid());
+        boolean sellerNotified = server || sellerOnline;
         Sale sale = new Sale(auctionId, auction.getSellerUuid(), auction.getSellerName(), buyer.getUniqueId(), buyer.getName(), itemName,
             auction.getItemSerialized(), price, AuctionItem.TYPE_SALE, sellerNotified);
         Boolean finalized = finalizePurchase(auctionId, token, sale);
@@ -455,7 +287,7 @@ public final class SharedFlows {
             plugin.getLogger().severe("Critical error: auction " + auctionId + " was paid by " + buyer.getName() + " (" + logPrice(price) + ") and is delivered, "
                 + "but the database did not confirm its removal: row stays reserved (claim BUY), delete it and add the sale by hand.");
         }
-        changed("removed", auctionId, auction.getSellerUuid(), buyer.getUniqueId());
+        changed(auctionId);
 
         // 4. Livraison et avis (fil principal) ; un acheteur parti entre-temps reçoit l'objet dans ses invendus
         boolean delivered = fils.principal(() -> {
@@ -593,8 +425,7 @@ public final class SharedFlows {
         String token = UUID.randomUUID().toString();
         BidOutcome outcome;
         try {
-            outcome = auctions.placeBid(auctionId, bidder.getUniqueId(), bidder.getName(), amount, minIncrement, antiSnipe, extension,
-                token, bus.serverName());
+            outcome = auctions.placeBid(auctionId, bidder.getUniqueId(), bidder.getName(), amount, minIncrement, antiSnipe, extension, token);
         } catch (UncertainCommit e) {
             Boolean recorded = auctions.bidRecorded(token);
             if (Boolean.TRUE.equals(recorded)) {
@@ -644,7 +475,7 @@ public final class SharedFlows {
         }
 
         AuctionItem row = outcome.auction();
-        changed("bid", auctionId, row.getSellerUuid(), null);
+        changed(auctionId);
         BidOutcome taken = outcome;
         fils.principal(() -> {
             String itemName = am.getItemNameForMessage(row.getItemStack());
@@ -752,7 +583,7 @@ public final class SharedFlows {
             fils.principal(() -> messages().sendMessage(canceller, "item_not_found"));
             return;
         }
-        changed("removed", auctionId, removed.getSellerUuid(), null);
+        changed(auctionId);
         AuctionItem row = removed;
         ItemStack itemToReturn = row.getItemStack();
         boolean returned = fils.principal(() -> {
@@ -814,7 +645,7 @@ public final class SharedFlows {
         }
     }
 
-    // ------------------------------------------------------------------ échéances (meneur seulement, fil de flux)
+    // ------------------------------------------------------------------ échéances (fil de flux)
 
     void processExpired() {
         recoverStaleClaims();
@@ -837,7 +668,7 @@ public final class SharedFlows {
             // État des joueurs lu sur le fil principal, avant la transaction
             UUID winner = candidate.hasBid() ? candidate.getHighestBidderUuid() : null;
             boolean[] presence = fils.principal(() -> new boolean[]{canReceiveNow(winner), local(candidate.getSellerUuid()) != null});
-            boolean sellerNotified = presence[1] || elsewhere(candidate.getSellerUuid());
+            boolean sellerNotified = presence[1];
             Settlement settlement;
             try {
                 settlement = auctions.settle(candidate.getId(), u -> u.equals(winner) && presence[0], u -> sellerNotified,
@@ -863,7 +694,7 @@ public final class SharedFlows {
                 continue;
             }
             AuctionItem row = settlement.auction();
-            changed("removed", row.getId(), row.getSellerUuid(), settlement.kind() == SettleKind.AWARDED ? row.getHighestBidderUuid() : null);
+            changed(row.getId());
             if (settlement.kind() == SettleKind.AWARDED) {
                 award(settlement, item);
             } else {
@@ -876,7 +707,7 @@ public final class SharedFlows {
         }
     }
 
-    /** Le gagnant peut-il recevoir l'objet tout de suite, sur ce serveur ? Fil principal. */
+    /** Le gagnant peut-il recevoir l'objet tout de suite ? Fil principal. */
     private boolean canReceiveNow(UUID winner) {
         Player player = local(winner);
         return player != null && player.getInventory().firstEmpty() != -1;
@@ -975,15 +806,14 @@ public final class SharedFlows {
             if ("LIST".equals(claim.kind())) {
                 try {
                     if (auctions.deleteStaleListing(claim.id(), olderThan)) {
-                        plugin.getLogger().warning("Interrupted listing " + claim.id() + " by " + claim.sellerName() + " (server " + claim.server()
-                            + ") deleted: it was never published.");
+                        plugin.getLogger().warning("Interrupted listing " + claim.id() + " by " + claim.sellerName() + " deleted: it was never published.");
                     }
                 } catch (SQLException e) {
                     plugin.getLogger().log(Level.WARNING, "Interrupted listing " + claim.id() + " could not be deleted", e);
                 }
             } else if (staleWarned.add(claim.id())) {
                 plugin.getLogger().severe("Interrupted purchase of auction " + claim.id() + " (" + claim.sellerName() + ", " + logPrice(claim.price())
-                    + ") reserved by " + claim.server() + " since " + claim.claimedAt() + ": check the buyer's and seller's balances, "
+                    + ") reserved since " + claim.claimedAt() + ": check the buyer's and seller's balances, "
                     + "then delete the row or clear its claim_token by hand.");
             }
         }

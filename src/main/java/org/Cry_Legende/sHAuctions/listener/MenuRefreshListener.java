@@ -66,20 +66,6 @@ public class MenuRefreshListener implements Listener {
         refreshForNewListing();
     }
 
-    /**
-     * Une annonce a changé sur un autre serveur ({@code listed}, {@code bid}, {@code removed}). Les menus
-     * ouverts ici se rafraîchissent comme pour un changement local.
-     */
-    public void refreshFromNetwork(String kind, long auctionId, UUID sellerUuid, UUID buyerUuid) {
-        if ("listed".equals(kind)) {
-            refreshForNewListing();
-        } else if ("bid".equals(kind)) {
-            guiManager.refreshOpenBidMenus();
-        } else {
-            handleItemRemovalOrUpdate(auctionId, sellerUuid, buyerUuid, buyerUuid != null);
-        }
-    }
-
     private void refreshForNewListing() {
         for (AbstractMenu openMenu : new ArrayList<>(guiManager.getOpenMenus().values())) {
             if (openMenu instanceof AuctionHouseMenu) {

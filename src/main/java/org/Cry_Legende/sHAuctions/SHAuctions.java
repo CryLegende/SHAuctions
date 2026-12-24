@@ -23,8 +23,6 @@ import org.Cry_Legende.sHAuctions.manager.ChatInputManager;
 import org.Cry_Legende.sHAuctions.manager.PermissionManager;
 import org.Cry_Legende.sHAuctions.manager.SharedFlows;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
-import org.Cry_Legende.sHAuctions.network.LocalBus;
-import org.Cry_Legende.sHAuctions.network.NetBus;
 import org.Cry_Legende.sHAuctions.objet.MemeObjet;
 import org.Cry_Legende.sHAuctions.recherche.RechercheObjets;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionManager;
@@ -70,8 +68,6 @@ public class SHAuctions extends JavaPlugin {
     private ExpirationTask expirationTask;
     private MenuRefreshListener menuRefreshListener;
     private RealTimeLoreUpdateTask realTimeLoreUpdateTask;
-    // Flux de l'HDV : la base MariaDB décide
-    private SharedFlows sharedFlows;
     // Enchères du serveur (planning, lots, règlement)
     private ServerAuctionManager serverAuctions;
     // Fil principal et fils des traitements de l'HDV (achats, mises, base)
@@ -115,11 +111,9 @@ public class SHAuctions extends JavaPlugin {
             } else {
                 getLogger().info("Vault economy integration is disabled in config.yml.");
             }
-        } else {
         }
 
         databaseManager = new DatabaseManager(this);
-        NetBus bus = new LocalBus();
         String section = "base-de-donnees.";
         String password = configManager.getString(section + "mot-de-passe", "");
         if ("CHANGE_ME".equals(password)) {
@@ -132,8 +126,7 @@ public class SHAuctions extends JavaPlugin {
             configManager.getString(section + "url", ""),
             configManager.getString(section + "utilisateur", ""),
             password,
-            Math.max(500, configManager.getInt(section + "delai-ms", 3000)),
-            bus.serverName())) {
+            Math.max(500, configManager.getInt(section + "delai-ms", 3000)))) {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -151,9 +144,7 @@ public class SHAuctions extends JavaPlugin {
         auctionManager = new AuctionManager(this);
         wantedManager = new org.Cry_Legende.sHAuctions.wanted.WantedManager(this);
         serverAuctions = new ServerAuctionManager(this);
-        // C'est la base qui décide (le bus est local)
-        sharedFlows = new SharedFlows(this, auctionManager, bus, databaseManager.getSharedAuctions(), "shauctions");
-        auctionManager.setShared(sharedFlows);
+        auctionManager.setShared(new SharedFlows(this, auctionManager, databaseManager.getSharedAuctions()));
 
         try {
             if (getCommand("hdv") != null) {
@@ -181,7 +172,6 @@ public class SHAuctions extends JavaPlugin {
         registerDialogs(pm);
         menuRefreshListener = new MenuRefreshListener(this);
         pm.registerEvents(menuRefreshListener, this);
-        sharedFlows.enable();
         fils.demarrer();
         suivis.demarrer();
         fils.flux(() -> {
@@ -247,10 +237,6 @@ public class SHAuctions extends JavaPlugin {
         }
         if (serverAuctions != null) {
             serverAuctions.disable();
-        }
-        if (sharedFlows != null) {
-            sharedFlows.disable();
-            sharedFlows = null;
         }
         if (databaseManager != null) {
             databaseManager.close();
@@ -324,13 +310,6 @@ public class SHAuctions extends JavaPlugin {
         messageManager.sendMessage(sender, "reload_restart_note");
         getLogger().info("Configuration reloaded by " + sender.getName() + " in " + duration + "ms.");
         return true;
-    }
-
-    /**
-     * Vrai si ce serveur règle les échéances.
-     */
-    public boolean isExpiryOwner() {
-        return sharedFlows == null || sharedFlows.isExpiryOwner();
     }
 
     /**
@@ -429,11 +408,6 @@ public class SHAuctions extends JavaPlugin {
     /** Enchères suivies par les joueurs. */
     public SuiviEncheres getSuivis() {
         return suivis;
-    }
-
-    /** Flux de l'HDV (achats, mises, annulations, échéances). */
-    public SharedFlows getSharedFlows() {
-        return sharedFlows;
     }
 
     public MenuRefreshListener getMenuRefreshListener() {

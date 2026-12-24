@@ -139,7 +139,7 @@ class SharedDatabaseTest {
         List<Callable<String>> buyers = new ArrayList<>();
         for (int i = 0; i < 16; i++) {
             String token = UUID.randomUUID().toString();
-            buyers.add(() -> auctions.claimForPurchase(id, token, "poc" + token.charAt(0)) != null ? token : null);
+            buyers.add(() -> auctions.claimForPurchase(id, token) != null ? token : null);
         }
         List<String> winners = race(buyers).stream().filter(t -> t != null).toList();
         assertEquals(1, winners.size(), "une seule réservation");
@@ -157,11 +157,11 @@ class SharedDatabaseTest {
     void releasedReservationIsBuyableAgain() throws Exception {
         long id = insert("SALE", 1000, now() + 3600);
         String token = UUID.randomUUID().toString();
-        assertNotNull(auctions.claimForPurchase(id, token, "poc1"));
+        assertNotNull(auctions.claimForPurchase(id, token));
         assertTrue(auctions.isClaimedBy(id, token));
         assertTrue(auctions.releaseClaim(id, token));
         assertNotNull(auctions.getAuctionById(id));
-        assertNotNull(auctions.claimForPurchase(id, UUID.randomUUID().toString(), "poc2"));
+        assertNotNull(auctions.claimForPurchase(id, UUID.randomUUID().toString()));
     }
 
     /**
@@ -176,7 +176,7 @@ class SharedDatabaseTest {
             UUID bidder = UUID.randomUUID();
             double amount = 100 + (i * 37 % 24) * 10;
             bids.add(() -> new Object[]{bidder, amount, auctions.placeBid(id, bidder, "J" + bidder.toString().substring(0, 4), amount, 1, 0, 0,
-                UUID.randomUUID().toString(), "poc")});
+                UUID.randomUUID().toString())});
         }
         List<Object[]> results = race(bids);
         Map<UUID, Double> accepted = new HashMap<>();
@@ -215,17 +215,17 @@ class SharedDatabaseTest {
     void bidRulesAreCheckedOnTheLockedRow() throws Exception {
         long id = insert("BID", 100, now() + 3600);
         UUID a = UUID.randomUUID();
-        assertEquals(BidStatus.TOO_LOW, auctions.placeBid(id, a, "A", 99, 10, 0, 0, UUID.randomUUID().toString(), "poc1").status());
+        assertEquals(BidStatus.TOO_LOW, auctions.placeBid(id, a, "A", 99, 10, 0, 0, UUID.randomUUID().toString()).status());
         String token = UUID.randomUUID().toString();
-        assertEquals(BidStatus.OK, auctions.placeBid(id, a, "A", 100, 10, 0, 0, token, "poc1").status());
+        assertEquals(BidStatus.OK, auctions.placeBid(id, a, "A", 100, 10, 0, 0, token).status());
         assertTrue(auctions.bidRecorded(token));
         assertFalse(auctions.bidRecorded(UUID.randomUUID().toString()));
-        assertEquals(BidStatus.ALREADY_HIGHEST, auctions.placeBid(id, a, "A", 500, 10, 0, 0, UUID.randomUUID().toString(), "poc1").status());
-        BidOutcome low = auctions.placeBid(id, UUID.randomUUID(), "B", 105, 10, 0, 0, UUID.randomUUID().toString(), "poc2");
+        assertEquals(BidStatus.ALREADY_HIGHEST, auctions.placeBid(id, a, "A", 500, 10, 0, 0, UUID.randomUUID().toString()).status());
+        BidOutcome low = auctions.placeBid(id, UUID.randomUUID(), "B", 105, 10, 0, 0, UUID.randomUUID().toString());
         assertEquals(BidStatus.TOO_LOW, low.status());
         assertEquals(110, low.minRequired(), 0.001);
         long sale = insert("SALE", 100, now() + 3600);
-        assertEquals(BidStatus.GONE, auctions.placeBid(sale, a, "A", 1000, 10, 0, 0, UUID.randomUUID().toString(), "poc1").status());
+        assertEquals(BidStatus.GONE, auctions.placeBid(sale, a, "A", 1000, 10, 0, 0, UUID.randomUUID().toString()).status());
     }
 
     /** Annulation pendant des mises : l'enchérisseur remboursé à l'annulation est celui de la ligne supprimée. */
@@ -236,7 +236,7 @@ class SharedDatabaseTest {
         for (int i = 0; i < 20; i++) {
             UUID bidder = UUID.randomUUID();
             double amount = 100 + i * 50;
-            tasks.add(() -> new Object[]{bidder, amount, auctions.placeBid(id, bidder, "J", amount, 1, 0, 0, UUID.randomUUID().toString(), "poc")});
+            tasks.add(() -> new Object[]{bidder, amount, auctions.placeBid(id, bidder, "J", amount, 1, 0, 0, UUID.randomUUID().toString())});
         }
         tasks.add(() -> new Object[]{null, 0d, auctions.cancel(id, new MariaAuctionDAO.ExpiredEntry(now(), null))});
         List<Object[]> results = race(tasks);
@@ -275,7 +275,7 @@ class SharedDatabaseTest {
     void settlementRunsOnceAndWaitsForAntiSnipe() throws Exception {
         long id = insert("BID", 100, now() + 2);
         UUID winner = UUID.randomUUID();
-        BidOutcome bid = auctions.placeBid(id, winner, "Gagnant", 150, 1, 30, 30, UUID.randomUUID().toString(), "poc1");
+        BidOutcome bid = auctions.placeBid(id, winner, "Gagnant", 150, 1, 30, 30, UUID.randomUUID().toString());
         assertTrue(bid.extended(), "mise de dernière seconde : échéance repoussée");
         assertNull(auctions.settle(id, u -> false, u -> false, a -> "Objet"), "pas encore échue");
         sql("UPDATE shauctions_auctions SET expire_timestamp = " + (now() - 1) + " WHERE id = " + id);
@@ -297,7 +297,7 @@ class SharedDatabaseTest {
     void reservedAuctionsAreNeverSettledNorCancelled() throws Exception {
         long id = insert("SALE", 100, now() + 3600);
         String token = UUID.randomUUID().toString();
-        assertNotNull(auctions.claimForPurchase(id, token, "poc1"));
+        assertNotNull(auctions.claimForPurchase(id, token));
         assertNull(auctions.cancel(id, null));
         sql("UPDATE shauctions_auctions SET expire_timestamp = " + (now() - 1) + " WHERE id = " + id);
         assertNull(auctions.settle(id, u -> false, u -> false, a -> "Objet"));

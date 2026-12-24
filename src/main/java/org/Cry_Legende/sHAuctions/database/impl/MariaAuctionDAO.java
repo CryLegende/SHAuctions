@@ -88,12 +88,12 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     @Override
     public long addAuction(UUID sellerUuid, String sellerName, ItemStack item, double price, long durationSeconds) {
-        return insert(sellerUuid, sellerName, item, price, durationSeconds, AuctionItem.TYPE_SALE, null, null);
+        return insert(sellerUuid, sellerName, item, price, durationSeconds, AuctionItem.TYPE_SALE, null);
     }
 
     @Override
     public long addBidAuction(UUID sellerUuid, String sellerName, ItemStack item, double startingPrice, long durationSeconds) {
-        return insert(sellerUuid, sellerName, item, startingPrice, durationSeconds, AuctionItem.TYPE_BID, null, null);
+        return insert(sellerUuid, sellerName, item, startingPrice, durationSeconds, AuctionItem.TYPE_BID, null);
     }
 
     @Override
@@ -194,7 +194,7 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     @Override
     public boolean removeAuction(long id) {
-        // Une annonce réservée par un autre serveur n'est jamais retirée par ce chemin
+        // Une annonce réservée n'est jamais retirée par ce chemin
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND " + VISIBLE)) {
             ps.setLong(1, id);
             return ps.executeUpdate() > 0;
@@ -212,18 +212,16 @@ public class MariaAuctionDAO implements AuctionDAO {
     // ------------------------------------------------------------------ mise en vente
 
     /**
-     * Insère une annonce déjà réservée par ce serveur : invisible tant que l'objet n'a pas quitté l'inventaire du
+     * Insère une annonce déjà réservée : invisible tant que l'objet n'a pas quitté l'inventaire du
      * vendeur ({@link #releaseClaim}), supprimée s'il n'y est plus ({@link #deleteClaimed}).
      *
      * @return l'id de l'annonce, ou -1 en cas d'erreur
      */
-    public long insertListing(UUID sellerUuid, String sellerName, ItemStack item, double price, long durationSeconds, String type,
-                              String token, String server) {
-        return insert(sellerUuid, sellerName, item, price, durationSeconds, type, token, server);
+    public long insertListing(UUID sellerUuid, String sellerName, ItemStack item, double price, long durationSeconds, String type, String token) {
+        return insert(sellerUuid, sellerName, item, price, durationSeconds, type, token);
     }
 
-    private long insert(UUID sellerUuid, String sellerName, ItemStack item, double price, long durationSeconds, String type,
-                        String token, String server) {
+    private long insert(UUID sellerUuid, String sellerName, ItemStack item, double price, long durationSeconds, String type, String token) {
         String serialized = SerializationUtil.serializeItemStack(item);
         if (serialized == null) {
             logger.severe("Failed to serialize item for auction: " + item.getType());
@@ -248,7 +246,7 @@ public class MariaAuctionDAO implements AuctionDAO {
             } else {
                 ps.setString(8, token);
                 ps.setString(9, "LIST");
-                ps.setString(10, server);
+                ps.setString(10, SharedDatabase.SERVER);
                 ps.setLong(11, listed);
             }
             ps.executeUpdate();
@@ -289,18 +287,18 @@ public class MariaAuctionDAO implements AuctionDAO {
     // ------------------------------------------------------------------ achat
 
     /**
-     * Réserve une vente directe pour un achat : un seul serveur y parvient. L'annonce rendue est celle qui a été
+     * Réserve une vente directe pour un achat : un seul acheteur y parvient. L'annonce rendue est celle qui a été
      * réservée (relue par le jeton).
      *
      * @return l'annonce réservée, ou null si elle n'est plus en vente (achetée, retirée, expirée, déjà réservée)
      */
-    public AuctionItem claimForPurchase(long id, String token, String server) throws SQLException {
+    public AuctionItem claimForPurchase(long id, String token) throws SQLException {
         long now = now();
         try (Connection c = db.getConnection()) {
             try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claim_token = ?, claim_kind = 'BUY', claimed_by = ?, claimed_at = ? "
                 + "WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
                 ps.setString(1, token);
-                ps.setString(2, server);
+                ps.setString(2, SharedDatabase.SERVER);
                 ps.setLong(3, now);
                 ps.setLong(4, id);
                 ps.setLong(5, now);
@@ -365,7 +363,7 @@ public class MariaAuctionDAO implements AuctionDAO {
      * déjà payée est remboursée une fois, et une seule.
      */
     public BidOutcome placeBid(long id, UUID bidder, String bidderName, double amount, double minIncrement,
-                               long antiSnipeWindow, long antiSnipeExtension, String token, String server) throws SQLException {
+                               long antiSnipeWindow, long antiSnipeExtension, String token) throws SQLException {
         try (Connection c = db.getConnection()) {
             c.setAutoCommit(false);
             try {
@@ -422,7 +420,7 @@ public class MariaAuctionDAO implements AuctionDAO {
                         ps.setNull(6, Types.DOUBLE);
                     }
                     ps.setString(7, token);
-                    ps.setString(8, server);
+                    ps.setString(8, SharedDatabase.SERVER);
                     ps.setLong(9, now);
                     ps.executeUpdate();
                 }
@@ -530,11 +528,11 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * Règle une annonce échue dans une transaction : enchère gagnée (annonce supprimée, vente enregistrée, objet
      * rangé dans les invendus du gagnant s'il ne peut pas le recevoir tout de suite) ou invendu (annonce supprimée,
-     * objet rangé dans les invendus du vendeur). Une annonce prolongée entre-temps par l'anti-snipe ou réservée
-     * par un autre serveur n'est pas touchée.
+     * objet rangé dans les invendus du vendeur). Une annonce prolongée entre-temps par l'anti-snipe ou réservée n'est pas
+     * touchée.
      *
-     * @param giveDirectly   le gagnant peut-il recevoir l'objet tout de suite sur ce serveur ?
-     * @param sellerNotified le vendeur sera-t-il prévenu en direct (connecté quelque part) ?
+     * @param giveDirectly   le gagnant peut-il recevoir l'objet tout de suite ?
+     * @param sellerNotified le vendeur sera-t-il prévenu en direct (connecté) ?
      * @param itemName       nom de l'objet pour l'historique
      * @return le règlement, ou null si l'annonce n'est plus à régler
      */
@@ -581,18 +579,18 @@ public class MariaAuctionDAO implements AuctionDAO {
     // ------------------------------------------------------------------ réservations orphelines
 
     /** Réservation restée en place (serveur arrêté brutalement, base indisponible au mauvais moment). */
-    public record StaleClaim(long id, String kind, String server, long claimedAt, String sellerName, double price) {
+    public record StaleClaim(long id, String kind, long claimedAt, String sellerName, double price) {
     }
 
     public List<StaleClaim> staleClaims(long olderThan) throws SQLException {
         List<StaleClaim> out = new ArrayList<>();
         try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT id, claim_kind, claimed_by, claimed_at, seller_name, price FROM " + T
+             PreparedStatement ps = c.prepareStatement("SELECT id, claim_kind, claimed_at, seller_name, price FROM " + T
                  + " WHERE claim_token IS NOT NULL AND claimed_at < ?")) {
             ps.setLong(1, olderThan);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new StaleClaim(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getDouble(6)));
+                    out.add(new StaleClaim(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getDouble(5)));
                 }
             }
         }
@@ -600,8 +598,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     }
 
     /**
-     * Supprime une mise en vente jamais terminée. Le serveur qui la faisait s'est arrêté avant de rendre l'annonce
-     * visible : l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est encore.
+     * Supprime une mise en vente jamais terminée. Le serveur s'est arrêté avant de rendre l'annonce visible : l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est encore.
      */
     public boolean deleteStaleListing(long id, long olderThan) throws SQLException {
         try (Connection c = db.getConnection();

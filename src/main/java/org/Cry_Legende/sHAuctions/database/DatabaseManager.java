@@ -36,7 +36,7 @@ public class DatabaseManager {
      *
      * @return faux si la base est injoignable ou la reprise de l'ancienne base a échoué (l'HDV reste alors fermé)
      */
-    public boolean initialize(String url, String user, String password, int timeoutMs, String serverName) {
+    public boolean initialize(String url, String user, String password, int timeoutMs) {
         if (url == null || url.isBlank() || user == null || user.isBlank()) {
             plugin.getLogger().severe("Base de données non configurée (url et utilisateur à renseigner) : HDV fermé.");
             return false;
@@ -46,7 +46,7 @@ public class DatabaseManager {
             opened = new SharedDatabase(plugin.getLogger(), url, user, password, timeoutMs);
             opened.createTables();
             opened.convertLegacyItems();
-            long sequence = importOldDatabase(opened, serverName);
+            long sequence = importOldDatabase(opened, SharedDatabase.SERVER);
             opened.raiseAuctionIdsAboveHistory(sequence);
             this.shared = opened;
             BinaryOperator<String> option = (path, def) -> plugin.getConfigManager().getString(path, def);

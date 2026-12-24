@@ -7,7 +7,6 @@ import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.database.dao.AuctionDAO;
 import org.Cry_Legende.sHAuctions.event.AuctionItemListedEvent;
 import org.Cry_Legende.sHAuctions.manager.AuctionManager;
-import org.Cry_Legende.sHAuctions.manager.SharedFlows;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionPlanner.Settings;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionSchedule.Entry;
@@ -54,15 +53,14 @@ import java.util.logging.Level;
  * <ul>
  *   <li>Ce sont des annonces ordinaires dont le vendeur est {@link AuctionItem#SERVER_SELLER} : affichage, mises,
  *   remboursements, anti-snipe et achat sont ceux de l'HDV.</li>
- *   <li>L'objet affiché porte son lot (identifiant, type, commandes, incrément) : n'importe quel serveur du réseau sait
- *   le régler, même après un reload qui a changé la liste des lots.</li>
+ *   <li>L'objet affiché porte son lot (identifiant, type, commandes, incrément) : il se règle même après un reload qui a
+ *   changé la liste des lots.</li>
  *   <li>L'argent de l'acheteur ou du gagnant n'est versé à personne. Le lot est remis par ses commandes si le joueur est
  *   là avec une place libre, sinon l'objet affiché part dans ses invendus et le lot est remis quand il le récupère
  *   (l'objet affiché n'est jamais donné).</li>
  * </ul>
  *
- * <p>Seul le serveur où {@code encheres-serveur.actif} ou {@code ventes-serveur.actif} vaut true tient le planning et
- * lance les annonces de ce type.</p>
+ * <p>Le planning n'est tenu que si {@code encheres-serveur.actif} ou {@code ventes-serveur.actif} vaut true.</p>
  */
 public final class ServerAuctionManager {
 
@@ -146,12 +144,12 @@ public final class ServerAuctionManager {
         tick();
     }
 
-    /** Vrai si ce serveur lance les annonces de ce type. */
+    /** Vrai si le serveur lance des annonces de ce type. */
     public boolean isActive(Kind kind) {
         return config().getBoolean(section(kind) + "actif", false);
     }
 
-    /** Vrai si ce serveur tient un planning (enchères ou ventes). */
+    /** Vrai si un planning est tenu (enchères ou ventes). */
     public boolean isActive() {
         return isActive(Kind.ENCHERE) || isActive(Kind.VENTE);
     }
@@ -428,10 +426,6 @@ public final class ServerAuctionManager {
                 ? auctions().addBidAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds)
                 : auctions().addAuction(AuctionItem.SERVER_SELLER, seller, item, lot.price(), durationSeconds);
             AuctionItem listed = id < 0 ? null : auctions().getAuctionById(id);
-            SharedFlows shared = plugin.getSharedFlows();
-            if (listed != null && shared != null) {
-                shared.serverListed(listed);
-            }
             fils.principal(() -> {
                 if (id < 0) {
                     plugin.getLogger().severe(label(lot.kind()) + " du serveur (lot " + lot.id() + ") non enregistrée en base.");
@@ -500,25 +494,16 @@ public final class ServerAuctionManager {
         }
     }
 
-    /** Annonce le gagnant d'une enchère du serveur à ce serveur. */
+    /** Annonce à tous le gagnant d'une enchère du serveur (rien si le message est vide dans messages.yml). */
     public void announceResult(String winner, ItemStack item, double price) {
         Map<String, String> ph = new HashMap<>();
         ph.put("player", winner);
         ph.put("item_name", label(item));
         ph.put("price", plugin.getEconomyProvider().formatCurrencyDetailed(price));
-        broadcastLocal("server_auction_result", ph);
-        SharedFlows shared = plugin.getSharedFlows();
-        if (shared != null) {
-            shared.broadcast("server_auction_result", ph);
-        }
-    }
-
-    /** Message à tous les joueurs de ce serveur (rien si le message est vide dans messages.yml). */
-    public void broadcastLocal(String key, Map<String, String> placeholders) {
-        if (messages().getRaw(key, "").isBlank()) {
+        if (messages().getRaw("server_auction_result", "").isBlank()) {
             return;
         }
-        String message = messages().getMessage(key, placeholders);
+        String message = messages().getMessage("server_auction_result", ph);
         for (Player online : Bukkit.getOnlinePlayers()) {
             online.sendMessage(message);
         }

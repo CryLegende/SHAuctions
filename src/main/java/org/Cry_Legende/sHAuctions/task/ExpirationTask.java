@@ -40,10 +40,9 @@ public class ExpirationTask extends BukkitRunnable {
             return;
         }
         long now = System.currentTimeMillis() / 1000L;
-        boolean owner = plugin.isExpiryOwner();
         AuctionCache cache = plugin.getDatabaseManager().getAuctionCache();
         boolean complet = now >= prochainComplet;
-        boolean finie = owner && cache.nextExpiry() <= now && now - dernier >= ECART_MIN_SECONDES;
+        boolean finie = cache.nextExpiry() <= now && now - dernier >= ECART_MIN_SECONDES;
         if (!complet && !finie) {
             return;
         }
@@ -54,11 +53,9 @@ public class ExpirationTask extends BukkitRunnable {
         enCours.set(true);
         plugin.getFils().flux(() -> {
             try {
-                if (owner) {
-                    plugin.getAuctionManager().processExpiredAuctions();
-                    if (complet) {
-                        cleanup();
-                    }
+                plugin.getAuctionManager().processExpiredAuctions();
+                if (complet) {
+                    cleanup();
                 }
                 if (complet || cache.nextExpiry() <= System.currentTimeMillis() / 1000L) {
                     cache.reloadAll();

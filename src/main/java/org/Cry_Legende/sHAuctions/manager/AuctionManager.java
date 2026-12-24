@@ -143,21 +143,9 @@ public class AuctionManager {
      */
     public void broadcastBidAnnouncement(Player seller, AuctionItem auctionItem) {
         if (auctionItem == null) return;
-        sendBidAnnouncement(seller.getName(), auctionItem);
-        if (shared != null) {
-            shared.announce(seller.getName(), auctionItem);
-        }
-    }
-
-    /** Affiche l'annonce d'une enchère aux joueurs de ce serveur. */
-    void sendBidAnnouncement(String sellerName, AuctionItem auctionItem) {
-        if (auctionItem.isServerAuction()) {
-            plugin.getServerAuctions().sendAnnouncement(auctionItem);
-            return;
-        }
         ItemStack item = auctionItem.getItemStack();
         Map<String, String> placeholders = new HashMap<>();
-        placeholders.put("player", sellerName);
+        placeholders.put("player", seller.getName());
         placeholders.put("price", economyProvider.formatCurrencyDetailed(auctionItem.getPrice()));
         // %item_name% est gardé tel quel pour être remplacé par le nom survolable
         String template = messageManager.getMessage("bid_announcement", false, placeholders);
@@ -474,7 +462,7 @@ public class AuctionManager {
 
     /**
      * Récupère un invendu (fil principal) : place vérifiée ici, l'invendu est marqué récupéré en base (une seule fois,
-     * même avec deux clics ou deux serveurs), puis l'objet est donné sur le fil principal. {@code done} est lancé ensuite.
+     * même avec deux clics), puis l'objet est donné sur le fil principal. {@code done} est lancé ensuite.
      */
     public void claimExpiredItem(Player player, long expiredItemId, Runnable done) {
         if (player.getInventory().firstEmpty() == -1) {
