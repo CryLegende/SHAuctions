@@ -539,6 +539,10 @@ public final class SharedFlows {
      * principal. {@code result} reçoit, sur le fil principal, vrai si la mise est prise.
      */
     void placeBid(Player bidder, long auctionId, double amount, Consumer<Boolean> result) {
+        if (!bidder.hasPermission("shauctions.bid")) {
+            refuse(bidder, "no_permission", Map.of(), result);
+            return;
+        }
         AuctionItem auction = dao().getAuctionById(auctionId);
         if (auction == null || !auction.isBid()) {
             refuse(bidder, "item_not_found_or_expired", Map.of(), result);

@@ -231,7 +231,11 @@ public class BidHouseMenu extends AbstractMenu {
             }
         }
 
-        // Clic gauche (ou tout autre clic non-staff) : enchérir. On ne peut pas enchérir sur son propre item.
+        // Clic gauche (ou tout autre clic non-staff) : enchérir, si le joueur y a droit et si l'objet n'est pas le sien.
+        if (!viewer.hasPermission("shauctions.bid")) {
+            plugin.getMessageManager().sendMessage(viewer, "no_permission");
+            return;
+        }
         if (auctionItem.getSellerUuid().equals(viewer.getUniqueId())) {
             plugin.getMessageManager().sendMessage(viewer, "cannot_bid_own_item");
             return;

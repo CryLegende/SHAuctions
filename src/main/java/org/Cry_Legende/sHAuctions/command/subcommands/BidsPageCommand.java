@@ -65,7 +65,8 @@ public class BidsPageCommand implements SubCommand {
             plugin.getMessageManager().sendMessage(player, "bid_auction_ended");
             return;
         }
-        boolean canBid = !player.getUniqueId().equals(auction.getSellerUuid()) && !player.getUniqueId().equals(auction.getHighestBidderUuid());
+        boolean canBid = player.hasPermission("shauctions.bid") && !player.getUniqueId().equals(auction.getSellerUuid())
+            && !player.getUniqueId().equals(auction.getHighestBidderUuid());
         if (canBid && plugin.getDialogManager() != null && plugin.getDialogManager().openBid(player, auction)) {
             return;
         }

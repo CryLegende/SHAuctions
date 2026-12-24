@@ -123,7 +123,7 @@ public class ChatInputListener implements Listener {
     /** L'enchère est-elle toujours ouverte à une mise de ce joueur ? (sinon inutile de continuer à attendre) */
     private boolean canStillBid(Player player, long auctionId) {
         AuctionItem auction = plugin.getDatabaseManager().getAuctionDAO().getAuctionById(auctionId);
-        return auction != null && auction.isBid() && !auction.isExpired()
+        return player.hasPermission("shauctions.bid") && auction != null && auction.isBid() && !auction.isExpired()
                 && !auction.getSellerUuid().equals(player.getUniqueId())
                 && !(auction.hasBid() && player.getUniqueId().equals(auction.getHighestBidderUuid()));
     }
