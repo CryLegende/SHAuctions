@@ -3,6 +3,7 @@ package org.Cry_Legende.sHAuctions.gui;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import org.Cry_Legende.sHAuctions.SHAuctions;
+import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.gui.types.*;
 import org.Cry_Legende.sHAuctions.historique.FenetreRecherche;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
@@ -175,7 +176,7 @@ public class GUIManager {
                 openOwnWantedMenu(player, defaultPage, true);
                 break;
             default:
-                player.sendMessage(plugin.getMessageManager().getMessage("gui_menu_not_direct", false, Map.of("menu", String.valueOf(menuName))));
+                MessageManager.send(player, plugin.getMessageManager().getMessage("gui_menu_not_direct", false, Map.of("menu", String.valueOf(menuName))));
                 plugin.getLogger().warning("No direct open method in GUIManager for menu name: " + menuName);
                 break;
         }
@@ -199,7 +200,6 @@ public class GUIManager {
     }
 
     public ItemStack applyHeadTexture(ItemStack head, String base64Texture) {
-        // ... (identique)
         if (head == null || head.getType() != Material.PLAYER_HEAD || base64Texture == null || base64Texture.isEmpty()) {
             return head;
         }

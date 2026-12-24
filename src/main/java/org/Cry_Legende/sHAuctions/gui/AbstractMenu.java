@@ -84,7 +84,7 @@ public abstract class AbstractMenu implements InventoryHolder {
     /** @param refresh le menu est déjà à l'écran : fermé pendant la lecture de la base, il ne se rouvre pas */
     private void open(boolean navigation, boolean refresh) {
         if (menuDefinition == null) {
-            viewer.sendMessage(plugin.getMessageManager().getMessage("gui_menu_missing", false, Map.of("menu", String.valueOf(menuName))));
+            MessageManager.send(viewer, plugin.getMessageManager().getMessage("gui_menu_missing", false, Map.of("menu", String.valueOf(menuName))));
             if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                 viewer.closeInventory();
             }

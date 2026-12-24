@@ -78,14 +78,12 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
 
         if (menuDefinition == null || inventory == null) {
             plugin.getLogger().warning("Menu definition or inventory is null for ConfirmPurchaseMenu. Viewer: " + viewer.getName());
-            // AbstractMenu.open() devrait déjà avoir géré la fermeture si menuDefinition est null
             return;
         }
 
-        if (this.auctionItem == null) { // Item non trouvé ou expiré, déjà géré par preparePageData.
-            viewer.sendMessage(plugin.getMessageManager().getMessage("item_not_found_or_expired")); // Message spécifique
-            // Forcer la fermeture si ce n'est pas déjà fait.
-            // Le scheduler est utilisé pour éviter des problèmes de modification d'inventaire pendant un événement d'inventaire.
+        if (this.auctionItem == null) { // vendu, retiré ou expiré depuis le clic
+            plugin.getMessageManager().sendMessage(viewer, "item_not_found_or_expired");
+            // au tick suivant : le menu est en train de s'ouvrir
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                     viewer.closeInventory();

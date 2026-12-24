@@ -2,6 +2,7 @@ package org.Cry_Legende.sHAuctions.gui.types;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
+import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.database.dao.AuctionDAO;
 import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
@@ -71,7 +72,7 @@ public class BidHouseMenu extends AbstractMenu {
             plugin.getLogger().warning("Menu definition or inventory is null for BidHouseMenu during initializeItems. Viewer: " + viewer.getName());
             if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
                 viewer.closeInventory();
-                viewer.sendMessage(plugin.getMessageManager().getMessage("gui_error_bid_house", false));
+                MessageManager.send(viewer, plugin.getMessageManager().getMessage("gui_error_bid_house", false));
             }
             return;
         }

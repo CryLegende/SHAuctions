@@ -128,7 +128,8 @@ public class MessageManager {
         playRefusal(sender, key);
     }
 
-    private static void send(CommandSender sender, String text) {
+    /** Envoie un texte déjà prêt ; un texte vide n'est pas envoyé. */
+    public static void send(CommandSender sender, String text) {
         if (!text.isEmpty()) {
             sender.sendMessage(text);
         }

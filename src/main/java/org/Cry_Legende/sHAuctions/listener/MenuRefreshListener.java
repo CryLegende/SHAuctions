@@ -26,7 +26,7 @@ public class MenuRefreshListener implements Listener {
 
     public MenuRefreshListener(SHAuctions plugin) {
         this.plugin = plugin;
-        this.guiManager = plugin.getGuiManager(); // Assurez-vous que GUIManager est initialisé avant ce listener
+        this.guiManager = plugin.getGuiManager();
     }
 
     /**

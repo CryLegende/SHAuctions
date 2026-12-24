@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHAuctions.gui.types;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
-// import org.Cry_Legende.sHAuctions.config.ConfigManager; // Non utilisé directement
 import org.Cry_Legende.sHAuctions.database.dao.ExpiredItemDAO;
 import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
@@ -27,7 +26,7 @@ public class ExpiredItemsMenu extends AbstractMenu {
 
     private final ExpiredItemDAO expiredItemDAO;
     private final AuctionManager auctionManager;
-    private List<ExpiredItem> currentExpiredPageItems; // Garder private, accessible via getter
+    private List<ExpiredItem> currentExpiredPageItems;
     // Liste lue par preparePageData et réutilisée par initializeItems (une seule requête par affichage)
     private volatile List<ExpiredItem> allUnclaimedItems = new ArrayList<>();
 

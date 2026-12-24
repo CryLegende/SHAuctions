@@ -614,7 +614,7 @@ public final class ServerAuctionManager {
         for (Entry entry : entries) {
             String statusKey = entry.forced() ? "forcee" : entry.status().name().toLowerCase(Locale.ROOT);
             String status = messages().getMessage("server_plan_status." + statusKey, false, Map.of("lot", entry.lot() == null ? "?" : entry.lot()));
-            sender.sendMessage(messages().getMessage("server_plan_line", false, Map.of(
+            MessageManager.send(sender, messages().getMessage("server_plan_line", false, Map.of(
                 "date", format(entry.start()),
                 "kind", messages().getMessage("server_plan_kind." + entry.kind().id(), false),
                 "duration", TimeUtil.formatDuration(entry.duration()),

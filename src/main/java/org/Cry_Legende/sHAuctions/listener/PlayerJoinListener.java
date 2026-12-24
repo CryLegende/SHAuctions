@@ -11,7 +11,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.Collections;
-// import java.util.Map; // Pas utilisé ici
 import java.util.logging.Level;
 
 public class PlayerJoinListener implements Listener {
