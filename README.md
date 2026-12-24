@@ -56,6 +56,7 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 - **Annulation et échéance** : transaction qui verrouille, supprime et range l'objet ; le remboursement et le paiement du vendeur se calculent sur la ligne verrouillée. La fin des annonces est surveillée chaque seconde, en mémoire, et réglée dès qu'elle tombe ; un passage complet (purge des vieux invendus et relecture des annonces en mémoire comprises) a lieu au moins toutes les `tasks.expiration_check_interval_seconds`.
 - **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire ; un vendeur parti entre-temps garde son objet.
 - **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console pour une vérification à la main. L'inventaire du vendeur, de l'acheteur ou du gagnant est écrit dès qu'un objet en sort ou y entre : il s'accorde toujours avec la base.
+- **Base lente** : une réponse qui n'arrive pas dans `base-de-donnees.delai-ms` ne dit pas si le travail est fait. Le plugin le vérifie avant de rendre un objet, de redonner une annonce ou de refuser un invendu : rien n'est doublé, perdu ni bloqué.
 
 ## Ventes pendant l'absence
 

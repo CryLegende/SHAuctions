@@ -208,22 +208,35 @@ public class MariaAuctionDAO implements AuctionDAO {
         }
     }
 
-    /** Rend visible une annonce réservée par ce jeton. */
+    /**
+     * Rend visible une annonce réservée par ce jeton. Une base lente peut faire le travail sans que sa réponse arrive : ce qu'elle a
+     * fait est vérifié, et l'essai refait une fois.
+     *
+     * @return faux si l'annonce est restée réservée ou si la base ne répond pas
+     */
     public boolean releaseClaim(long id, String token) {
         String sql = "UPDATE " + T + " SET claim_token = NULL, claim_kind = NULL, claimed_by = NULL, claimed_at = NULL WHERE id = ? AND claim_token = ?";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, id);
-            ps.setString(2, token);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not release auction " + id, e);
-            return false;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setLong(1, id);
+                ps.setString(2, token);
+                if (ps.executeUpdate() > 0) {
+                    return true;
+                }
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Could not release auction " + id + " (attempt " + (attempt + 1) + ")", e);
+            }
+            if (Boolean.FALSE.equals(isClaimedBy(id, token))) {
+                return true;
+            }
         }
+        return false;
     }
 
-    /** Supprime une annonce réservée par ce jeton. */
+    /** Supprime une annonce que ce jeton a réservée, même rendue visible entre-temps par un essai dont la réponse s'est perdue. */
     public boolean deleteClaimed(long id, String token) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND claim_token = ?")) {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND (claim_token = ? OR claim_token IS NULL)")) {
             ps.setLong(1, id);
             ps.setString(2, token);
             return ps.executeUpdate() > 0;
@@ -237,7 +250,7 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /**
      * Réserve une vente directe pour un achat : un seul acheteur y parvient. L'annonce rendue est celle qui a été
-     * réservée (relue par le jeton).
+     * réservée (relue par le jeton). Une erreur ne dit pas si la réservation a été prise : la rendre par {@link #releaseClaim}.
      *
      * @return l'annonce réservée, ou null si elle n'est plus en vente (achetée, retirée, expirée, déjà réservée)
      */

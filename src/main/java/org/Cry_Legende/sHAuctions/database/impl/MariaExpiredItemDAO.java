@@ -74,6 +74,19 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
             return false;
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Could not add expired item to database for original_auction_id: " + originalAuctionId, e);
+            // Une base lente a pu l'écrire sans que sa réponse arrive : donné en plus au joueur, l'objet serait doublé
+            return isStored(originalAuctionId);
+        }
+    }
+
+    private boolean isStored(long originalAuctionId) {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT 1 FROM " + T + " WHERE original_auction_id = ?")) {
+            ps.setLong(1, originalAuctionId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            logger.log(Level.SEVERE, "Could not check expired item for original_auction_id: " + originalAuctionId, e);
             return false;
         }
     }
@@ -118,6 +131,8 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Error marking expired item as claimed: " + id, e);
+            // Une base lente a pu le marquer sans que sa réponse arrive : rien n'a été donné, il reste à récupérer
+            markAsUnclaimed(id);
             return false;
         }
     }

@@ -163,10 +163,10 @@ public final class SharedFlows {
             plugin.getLogger().warning("Listing " + id + " by " + seller.getName() + " cancelled: the item was no longer fully in the inventory.");
             return ITEM_NOT_REMOVED;
         }
-        if (!auctions.releaseClaim(id, token) && !auctions.releaseClaim(id, token)) {
-            // Base injoignable : l'annonce reste invisible, l'objet est rendu et la tâche des échéances la supprimera
-            fils.principal(() -> am.giveOrDrop(seller, itemToSell.clone()));
+        if (!auctions.releaseClaim(id, token)) {
+            // Base injoignable : l'annonce est supprimée, tout de suite ou par la tâche des échéances, et l'objet est rendu
             auctions.deleteClaimed(id, token);
+            fils.principal(() -> am.giveOrDrop(seller, itemToSell.clone()));
             plugin.getLogger().severe("Listing " + id + " by " + seller.getName() + " could not be published (database); item given back.");
             return -1;
         }
@@ -226,6 +226,8 @@ public final class SharedFlows {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Purchase of auction " + auctionId + " by " + buyer.getName() + ": reservation failed", e);
             fils.principal(() -> messages().sendMessage(buyer, "generic_error_occurred", detail("base")));
+            // Une base lente a pu réserver l'annonce sans que sa réponse arrive : elle est rendue, rien n'a encore été payé
+            auctions.releaseClaim(auctionId, token);
             return;
         }
         if (auction == null) {
