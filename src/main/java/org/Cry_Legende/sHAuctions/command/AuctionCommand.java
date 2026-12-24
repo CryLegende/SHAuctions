@@ -1,7 +1,7 @@
 package org.Cry_Legende.sHAuctions.command;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
-import org.Cry_Legende.sHAuctions.command.subcommands.*; // Importer les futures sous-commandes
+import org.Cry_Legende.sHAuctions.command.subcommands.*;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
 
@@ -30,8 +30,6 @@ public class AuctionCommand implements CommandExecutor, TabCompleter {
         this.messageManager = plugin.getMessageManager();
         this.guiManager = plugin.getGuiManager();
 
-        // Enregistrer les sous-commandes
-        // (Elles seront créées dans des fichiers séparés)
         registerSubCommand(new SellCommand(plugin));
         registerSubCommand(new BidCommand(plugin));
         registerSubCommand(new BidsPageCommand(plugin));
@@ -40,9 +38,7 @@ public class AuctionCommand implements CommandExecutor, TabCompleter {
         registerSubCommand(new ExpiredCommand(plugin));
         registerSubCommand(new OwnSalesCommand(plugin));
         registerSubCommand(new AnnounceCommand(plugin));
-        registerSubCommand(new org.Cry_Legende.sHAuctions.command.subcommands.WantedCommand(plugin));
-        // Annulation staff via clic droit dans le GUI (aucun ID n'est exposé).
-        // ... autres sous-commandes
+        registerSubCommand(new WantedCommand(plugin));
     }
 
     private void registerSubCommand(SubCommand subCommand) {
@@ -64,7 +60,7 @@ public class AuctionCommand implements CommandExecutor, TabCompleter {
                 }
                 guiManager.openAuctionHouseMenu(player, 1); // Ouvre la page 1
             } else {
-                messageManager.sendMessage(sender, "player_only_command"); // Ou afficher une aide pour la console
+                messageManager.sendMessage(sender, "player_only_command");
             }
             return true;
         }
@@ -73,8 +69,7 @@ public class AuctionCommand implements CommandExecutor, TabCompleter {
         SubCommand subCommand = subCommands.get(subCommandName);
 
         if (subCommand == null) {
-            // Si la sous-commande n'existe pas, on pourrait ouvrir le GUI principal aussi
-            // ou afficher un message d'aide.
+            // Mot inconnu : l'hôtel des ventes s'ouvre quand même, la console reçoit l'usage
             if (sender instanceof Player) {
                 Player player = (Player) sender;
                 if (!player.hasPermission("shauctions.use")) {

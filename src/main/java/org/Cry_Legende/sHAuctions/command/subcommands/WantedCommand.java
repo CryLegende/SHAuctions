@@ -31,16 +31,6 @@ public class WantedCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Recherches des joueurs : voir, publier ce que vous cherchez.";
-    }
-
-    @Override
-    public String getUsage() {
-        return "[mes|nouvelle|<texte>]";
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.recherches.use";
     }

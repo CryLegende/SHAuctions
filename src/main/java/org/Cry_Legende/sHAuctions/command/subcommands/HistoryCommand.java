@@ -13,12 +13,10 @@ import java.util.List;
 
 public class HistoryCommand implements SubCommand {
 
-    private final SHAuctions plugin;
     private final GUIManager guiManager;
     private final MessageManager messageManager;
 
     public HistoryCommand(SHAuctions plugin) {
-        this.plugin = plugin;
         this.guiManager = plugin.getGuiManager();
         this.messageManager = plugin.getMessageManager();
     }
@@ -31,16 +29,6 @@ public class HistoryCommand implements SubCommand {
     @Override
     public List<String> getAliases() {
         return List.of("hist");
-    }
-
-    @Override
-    public String getDescription() {
-        return "Affiche votre historique de ventes ou l'historique global, ou y cherche un texte.";
-    }
-
-    @Override
-    public String getUsage() {
-        return "[global] [texte cherché]";
     }
 
     @Override
@@ -72,21 +60,7 @@ public class HistoryCommand implements SubCommand {
         String text = String.join(" ", viewGlobal ? Arrays.copyOfRange(args, 1, args.length) : args).trim();
         String search = text.isEmpty() ? null : text;
 
-        // Si juste /hdv history (sans "global"), et qu'il a la perm shauctions.history.self
-        // (déjà vérifiée par AuctionCommand), on ouvre son historique.
-        // S'il a la perm shauctions.history.global ET tape "global", on ouvre le global.
-
-        if (viewGlobal) {
-            guiManager.openSalesHistoryMenu(player, 1, true, null, search, false); // true pour global, null pour targetPlayer (non applicable ici)
-        } else {
-            // Vérifier à nouveau la permission pour son propre historique, même si c'est la perm de la sous-commande.
-            // C'est une bonne pratique au cas où la logique de permission de AuctionCommand changerait.
-            if (!player.hasPermission(getPermission())) {
-                messageManager.sendMessage(player, "no_permission");
-                return;
-            }
-            guiManager.openSalesHistoryMenu(player, 1, false, player.getUniqueId(), search, false); // false pour non-global, cibler le joueur lui-même
-        }
+        guiManager.openSalesHistoryMenu(player, 1, viewGlobal, viewGlobal ? null : player.getUniqueId(), search, false);
     }
 
     @Override

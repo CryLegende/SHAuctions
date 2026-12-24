@@ -17,16 +17,6 @@ public interface SubCommand {
     List<String> getAliases();
 
     /**
-     * @return Une brève description de ce que fait la sous-commande.
-     */
-    String getDescription();
-
-    /**
-     * @return La chaîne d'utilisation de la sous-commande (ex: "<prix> [durée_h]").
-     */
-    String getUsage();
-
-    /**
      * @return La permission requise pour exécuter cette sous-commande.
      */
     String getPermission();

@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHAuctions.command.subcommands;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
-import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
 
 import org.bukkit.command.CommandSender;
@@ -12,15 +11,10 @@ import java.util.List;
 
 public class ExpiredCommand implements SubCommand {
 
-    private final SHAuctions plugin;
     private final GUIManager guiManager;
-    private final MessageManager messageManager;
-
 
     public ExpiredCommand(SHAuctions plugin) {
-        this.plugin = plugin;
         this.guiManager = plugin.getGuiManager();
-        this.messageManager = plugin.getMessageManager();
     }
 
     @Override
@@ -31,16 +25,6 @@ public class ExpiredCommand implements SubCommand {
     @Override
     public List<String> getAliases() {
         return List.of("invendus", "claim");
-    }
-
-    @Override
-    public String getDescription() {
-        return "Affiche vos items expirés à récupérer.";
-    }
-
-    @Override
-    public String getUsage() {
-        return ""; // Pas d'arguments
     }
 
     @Override

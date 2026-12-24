@@ -30,16 +30,6 @@ public class ReloadCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Recharge la configuration du plugin.";
-    }
-
-    @Override
-    public String getUsage() {
-        return ""; // Pas d'arguments supplémentaires
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.admin.reload";
     }

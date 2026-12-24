@@ -39,16 +39,6 @@ public class BidCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Met l'item que vous tenez aux enchères.";
-    }
-
-    @Override
-    public String getUsage() {
-        return "<prix de départ> [durée]";
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.bid";
     }

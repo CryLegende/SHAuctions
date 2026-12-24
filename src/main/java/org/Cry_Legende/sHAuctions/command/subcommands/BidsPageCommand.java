@@ -30,16 +30,6 @@ public class BidsPageCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Ouvre la page des enchères.";
-    }
-
-    @Override
-    public String getUsage() {
-        return "";
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.menu.bids";
     }

@@ -49,16 +49,6 @@ public class AnnounceCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Annonce l'enchère que vous venez de lister.";
-    }
-
-    @Override
-    public String getUsage() {
-        return "";
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.bid";
     }

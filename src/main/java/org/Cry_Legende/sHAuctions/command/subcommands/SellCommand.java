@@ -39,16 +39,6 @@ public class SellCommand implements SubCommand {
     }
 
     @Override
-    public String getDescription() {
-        return "Met en vente l'item que vous tenez en main (sans prix : fenêtre avec les prix du même objet).";
-    }
-
-    @Override
-    public String getUsage() {
-        return "[prix] [durée]";
-    }
-
-    @Override
     public String getPermission() {
         return "shauctions.sell";
     }
