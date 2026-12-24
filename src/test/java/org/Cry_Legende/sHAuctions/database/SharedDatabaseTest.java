@@ -12,10 +12,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.File;
-import java.nio.file.Files;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -40,14 +37,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Règles « une seule fois » de l'HDV (achat, mise, annulation, règlement, récupération), avec de vraies courses entre fils
- * (chaque fil joue le rôle d'un joueur ou d'un serveur). Par défaut sur H2 en mode MariaDB ; sur un vrai MariaDB avec
+ * (chaque fil joue le rôle d'un joueur). Par défaut sur H2 en mode MariaDB ; sur un vrai MariaDB avec
  * SHAU_TEST_URL (base jetable : les tables shauctions_* y sont recréées), SHAU_TEST_USER et SHAU_TEST_PASSWORD.
  */
 class SharedDatabaseTest {
 
     private static final Logger LOG = Logger.getLogger("SharedDatabaseTest");
     private static final String[] TABLES = {"shauctions_auctions", "shauctions_sold_items", "shauctions_expired_items", "shauctions_wanted",
-        "shauctions_bids", "shauctions_state"};
+        "shauctions_bids"};
 
     private SharedDatabase db;
     private MariaAuctionDAO auctions;
@@ -166,7 +163,6 @@ class SharedDatabaseTest {
 
     /**
      * Chaque mise acceptée est soit la meilleure à la fin, soit remplacée une fois et une seule (remboursée une fois).
-     * C'était le double remboursement / la mise perdue du code SQLite entre deux serveurs.
      */
     @Test
     void concurrentBidsRefundEachReplacedBidExactlyOnce() throws Exception {
@@ -331,38 +327,13 @@ class SharedDatabaseTest {
         assertTrue(auctions.isGone(id));
     }
 
+    /** Une base remplie à la main : la numérotation repart au-dessus de tout ce qui existe déjà. */
     @Test
-    void sqliteIsImportedOnceForTheWholeNetwork() throws Exception {
-        File file = Files.createTempFile("shauctions", ".db").toFile();
-        file.deleteOnExit();
-        try (Connection lite = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath()); Statement st = lite.createStatement()) {
-            // ancienne base : ni type, ni enchères, ni raison d'annulation, ni récapitulatif
-            st.execute("CREATE TABLE auctions (id INTEGER PRIMARY KEY AUTOINCREMENT, seller_uuid TEXT, seller_name TEXT, item_serialized TEXT, "
-                + "price REAL, list_timestamp INTEGER, expire_timestamp INTEGER)");
-            st.execute("CREATE TABLE sold_items (id INTEGER PRIMARY KEY AUTOINCREMENT, original_auction_id INTEGER, seller_uuid TEXT, "
-                + "seller_name TEXT, buyer_uuid TEXT, buyer_name TEXT, item_name TEXT, item_serialized TEXT, price REAL, sold_timestamp INTEGER)");
-            st.execute("CREATE TABLE expired_items (id INTEGER PRIMARY KEY AUTOINCREMENT, original_auction_id INTEGER UNIQUE, owner_uuid TEXT, "
-                + "owner_name TEXT, item_serialized TEXT, expiration_timestamp INTEGER, claimed BOOLEAN DEFAULT 0)");
-            String u = UUID.randomUUID().toString();
-            st.execute("INSERT INTO auctions VALUES (77, '" + u + "', 'V', 'OBJ', 10.5, 1, " + (now() + 3600) + ")");
-            st.execute("INSERT INTO sold_items VALUES (5, 70, '" + u + "', 'V', '" + u + "', 'A', 'Objet', 'OBJ', 3, 1)");
-            st.execute("INSERT INTO sold_items VALUES (6, 70, '" + u + "', 'V', '" + u + "', 'A', 'Objet', 'OBJ', 3, 1)");
-            st.execute("INSERT INTO expired_items VALUES (9, 71, '" + u + "', 'V', 'OBJ', 1, 1)");
-        }
-        assertNull(db.importMark(), "aucune reprise encore");
-        SharedDatabase.ImportReport report = db.importSqliteOnce(file, "poc1");
-        assertNotNull(report);
-        assertTrue(db.importMark().startsWith("poc1 "), "la reprise dit qui l'a faite : un serveur seul refuse d'ouvrir sur la base d'un autre");
-        assertEquals(3, report.rows(), "le doublon de vente est écarté");
-        assertEquals(1, report.sold());
-        assertNull(db.importSqliteOnce(file, "poc2"), "jamais deux fois");
-        AuctionItem imported = auctions.getAuctionById(77);
-        assertNotNull(imported, "ids gardés");
-        assertEquals("SALE", imported.getType());
-        assertEquals(10.5, imported.getPrice(), 0.001);
+    void newListingsAreNumberedAboveTheHistory() throws Exception {
         Assumptions.assumeTrue(mariadb, "numérotation AUTO_INCREMENT : vérifiée sur MariaDB seulement");
-        db.raiseAuctionIdsAboveHistory(0);
-        long next = insert("SALE", 1, now() + 60);
-        assertTrue(next > 77, "la numérotation reprend après les ids importés");
+        sql("INSERT INTO shauctions_expired_items (original_auction_id, owner_uuid, owner_name, item_serialized, expiration_timestamp) "
+            + "VALUES (5000, '" + UUID.randomUUID() + "', 'J', 'OBJET', " + now() + ")");
+        db.raiseAuctionIdsAboveHistory();
+        assertTrue(insert("SALE", 1, now() + 60) > 5000);
     }
 }

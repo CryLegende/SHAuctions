@@ -32,9 +32,9 @@
 #  ----------------------------------------------------------------------------
 #   /shauctions reload           Recharge config.yml, messages.yml, recherche.yml, objets.yml et les 8 menus/*.yml. Un fichier
 #                                illisible ne change rien : le message donne le fichier et l'erreur. Replanifie la tâche des
-#                                échéances. Les sections base-de-donnees, database et economy.use_vault
-#                                demandent un redémarrage. Les données (ventes, invendus, historique, recherches) ne sont
-#                                jamais touchées. (/hdv reload reste accepté.)
+#                                échéances. La section base-de-donnees et economy.use_vault demandent un redémarrage.
+#                                Les données (ventes, invendus, historique, recherches) ne sont jamais touchées.
+#                                (/hdv reload reste accepté.)
 #   /shauctions info <joueur>    Ventes, enchères, invendus et ventes terminées d'un joueur, avec ses limites
 #                                s'il est connecté.
 #   /shauctions plan             Planning de la semaine des enchères et ventes du serveur (encheres-serveur,
@@ -100,21 +100,14 @@
 # Configuration principale de SHAuctions
 
 # Base de l'HDV : MariaDB (tables shauctions_*, créées au premier démarrage). Annonces en cours gardées en mémoire, rien
-# n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé sur ce
-# serveur ; de même si elle a déjà reçu l'ancienne base d'un autre HDV alors que celle de ce serveur (database.filename)
-# est encore là. Demande un redémarrage.
+# n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé. Demande un
+# redémarrage.
 base-de-donnees:
   url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
   utilisateur: Serveur
   mot-de-passe: CHANGE_ME
   # Délai maximal de connexion et de réponse de la base, en millisecondes
   delai-ms: 3000
-
-# Ancienne base SQLite de l'HDV (dossier du plugin) : reprise une seule fois dans la base ci-dessus au démarrage, chaque
-# objet converti au format actuel et chaque ligne vérifiée, puis supprimée. En cas d'échec, rien n'est écrit et le fichier
-# reste tel quel.
-database:
-  filename: shauctions.db
 
 # Économie (via Vault)
 economy:

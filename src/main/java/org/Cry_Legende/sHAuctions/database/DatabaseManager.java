@@ -8,15 +8,14 @@ import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO;
 import org.Cry_Legende.sHAuctions.database.impl.MariaExpiredItemDAO;
 import org.Cry_Legende.sHAuctions.database.impl.MariaSoldItemDAO;
 
-import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.function.BinaryOperator;
 import java.util.logging.Level;
 
 /**
- * Base de l'HDV : MariaDB (section {@code base-de-donnees}). Ouverte au démarrage : tables créées ou complétées, objets à l'ancien format convertis,
- * ancienne base SQLite reprise une fois, annonces en cours chargées en mémoire.
+ * Base de l'HDV : MariaDB (section {@code base-de-donnees}). Ouverte au démarrage : tables créées ou complétées, annonces en
+ * cours chargées en mémoire.
  */
 public class DatabaseManager {
 
@@ -34,7 +33,7 @@ public class DatabaseManager {
     /**
      * Ouvre la base (au démarrage, avant l'arrivée des joueurs).
      *
-     * @return faux si la base est injoignable ou la reprise de l'ancienne base a échoué (l'HDV reste alors fermé)
+     * @return faux si la base est injoignable (l'HDV reste alors fermé)
      */
     public boolean initialize(String url, String user, String password, int timeoutMs) {
         if (url == null || url.isBlank() || user == null || user.isBlank()) {
@@ -45,9 +44,7 @@ public class DatabaseManager {
         try {
             opened = new SharedDatabase(plugin.getLogger(), url, user, password, timeoutMs);
             opened.createTables();
-            opened.convertLegacyItems();
-            long sequence = importOldDatabase(opened, SharedDatabase.SERVER);
-            opened.raiseAuctionIdsAboveHistory(sequence);
+            opened.raiseAuctionIdsAboveHistory();
             this.shared = opened;
             BinaryOperator<String> option = (path, def) -> plugin.getConfigManager().getString(path, def);
             this.mariaAuctions = new MariaAuctionDAO(opened, plugin.getLogger(), option);
@@ -58,12 +55,6 @@ public class DatabaseManager {
                 throw new SQLException("annonces en cours illisibles");
             }
             return true;
-        } catch (RepriseRefusee e) {
-            plugin.getLogger().severe(e.getMessage());
-            if (opened != null) {
-                opened.close();
-            }
-            return false;
         } catch (SQLException | RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "Base MariaDB indisponible (" + url + ") : HDV fermé.", e);
             if (opened != null) {
@@ -71,49 +62,6 @@ public class DatabaseManager {
             }
             return false;
         }
-    }
-
-    /** Base visée qui a déjà reçu la reprise d'un autre HDV : l'HDV reste fermé, le fichier SQLite n'est pas touché. */
-    private static final class RepriseRefusee extends SQLException {
-        RepriseRefusee(String message) {
-            super(message);
-        }
-    }
-
-    /**
-     * Reprend l'ancienne base SQLite si elle est là : copiée, objets convertis, chaque ligne relue avant de valider. Une fois
-     * la reprise validée, le fichier est supprimé. Une base déjà reprise laisse le fichier tel quel : la base visée n'est
-     * pas la bonne (celle d'un autre serveur ou d'un essai) et l'HDV reste fermé plutôt que d'ouvrir sur ses données.
-     *
-     * @return la dernière annonce numérotée dans l'ancienne base (0 sans reprise)
-     */
-    private long importOldDatabase(SharedDatabase db, String serverName) throws SQLException {
-        File sqlite = new File(plugin.getDataFolder(), plugin.getConfigManager().getString("database.filename", "shauctions.db"));
-        if (!sqlite.isFile()) {
-            return 0;
-        }
-        SharedDatabase.ImportReport report = db.importSqliteOnce(sqlite, serverName);
-        if (report == null) {
-            throw new RepriseRefusee("Base SQLite " + sqlite.getName() + " encore là, mais la base de base-de-donnees a déjà reçu la reprise "
-                + "d'un HDV (" + db.importMark() + ") : ce n'est sans doute pas la base de ce serveur. HDV fermé, fichier laissé tel quel. "
-                + "Si c'est bien la bonne base, retirer le fichier puis redémarrer.");
-        }
-        plugin.getLogger().info("Ancienne base " + sqlite.getName() + " reprise dans MariaDB et vérifiée ligne par ligne : " + report.auctions()
-            + " annonce(s), " + report.sold() + " vente(s), " + report.expired() + " invendu(s), " + report.wanted() + " recherche(s) ; "
-            + report.converted() + " objet(s) convertis au format actuel, " + report.keptLegacy() + " gardé(s) à l'ancien format.");
-        boolean deleted = true;
-        for (String suffix : new String[]{"", "-wal", "-shm", "-journal"}) {
-            File f = new File(sqlite.getParentFile(), sqlite.getName() + suffix);
-            if (f.exists() && !f.delete()) {
-                deleted = false;
-            }
-        }
-        if (deleted) {
-            plugin.getLogger().info("Ancienne base " + sqlite.getName() + " supprimée.");
-        } else {
-            plugin.getLogger().warning("Ancienne base " + sqlite.getName() + " pas supprimée : à retirer à la main (elle ne sera plus jamais relue).");
-        }
-        return report.auctionSequence();
     }
 
     public void close() {
