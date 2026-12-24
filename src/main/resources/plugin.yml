@@ -4,7 +4,15 @@ main: org.Cry_Legende.sHAuctions.SHAuctions
 api-version: '1.21'
 author: Cry_Legende
 description: "Hôtel des ventes (/hdv) : ventes directes et enchères, invendus, historique et annulation par le staff."
-softdepend: [Vault, ViaVersion, SHLogs, PlaceholderAPI] # Vault : économie (fortement recommandé) ; ViaVersion : version du client pour les dialogues ; SHLogs : journal des actions ; PlaceholderAPI : %shauctions_absence%
+# Vault : économie, sans lui ni achat ni mise. Essentials : l'économie elle-même, démarrée avant et arrêtée après l'HDV, dont les
+# derniers remboursements se font pendant l'arrêt. ViaVersion : version du client pour les dialogues. SHLogs : journal des
+# actions. PlaceholderAPI : %shauctions_absence%.
+softdepend:
+  - Vault
+  - Essentials
+  - ViaVersion
+  - SHLogs
+  - PlaceholderAPI
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 # Base de l'HDV (MariaDB).
 libraries:
@@ -12,10 +20,12 @@ libraries:
   - org.mariadb.jdbc:mariadb-java-client:3.4.1
 
 commands:
-  hdv: # Ou 'ah', 'auction', etc.
+  hdv:
     description: Ouvre l'hôtel des ventes ou gère les enchères.
     usage: "/hdv [sell|bid|encheres|history|expired|ownsales|recherche]"
-    aliases: [ah, auctionhouse]
+    aliases:
+      - ah
+      - auctionhouse
   shauctions:
     description: Administration de SHAuctions (reload, info, enchères et ventes du serveur).
     usage: /shauctions <reload|info|plan|launch|skip>

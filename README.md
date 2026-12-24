@@ -63,7 +63,7 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 
 ## Dépendances
 
-- Optionnelles : `Vault`, `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console), `PlaceholderAPI` (`%shauctions_absence%`)
+- Optionnelles : `Vault` et `Essentials` (l'économie), `ViaVersion` (version du client pour choisir dialogue ou chat ; sans lui tous les clients sont considérés compatibles), `SHLogs` (journal des actions, sinon écrit dans la console), `PlaceholderAPI` (`%shauctions_absence%`)
 - Base MariaDB (section `base-de-donnees`)
 - Bibliothèques chargées par Paper (`libraries:`) : HikariCP et le pilote MariaDB
 
