@@ -48,12 +48,6 @@ public final class ServerAuctionPlanner {
             maxDurationMinutes = Math.max(minDurationMinutes, maxDurationMinutes);
         }
 
-        /** Longueur de la plage horaire, en minutes. */
-        public int windowMinutes() {
-            int length = toMinutes(windowEnd) - toMinutes(windowStart);
-            return length <= 0 ? length + 1440 : length;
-        }
-
         /** Empreinte des réglages : un planning fait avec d'autres réglages est refait. */
         public String signature() {
             return minPerDay + "-" + maxPerDay + "|" + windowStart + "|" + windowEnd + "|" + minGapMinutes + "|" + minDurationMinutes + "|" + maxDurationMinutes;

@@ -1,7 +1,6 @@
 package org.Cry_Legende.sHAuctions.gui;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
-import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MenuConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;

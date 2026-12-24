@@ -189,10 +189,6 @@ public class MessageManager {
         return message;
     }
 
-    public String getPrefix() {
-        return prefix;
-    }
-
     /**
      * Texte brut de messages.yml (sans préfixe ni conversion des couleurs), ou la valeur par défaut s'il manque.
      */

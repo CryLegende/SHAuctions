@@ -1,40 +1,17 @@
 package org.Cry_Legende.sHAuctions.manager;
 
-import net.milkbowl.vault.permission.Permission; // Import pour Vault Permissions
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachmentInfo;
-import org.bukkit.plugin.RegisteredServiceProvider;
 
+/** Nombre de ventes et d'enchères simultanées d'un joueur, d'après ses permissions chiffrées. */
 public class PermissionManager {
 
     private final SHAuctions plugin;
-    private Permission vaultPermission = null;
-    private boolean useVaultPermissions;
 
     public PermissionManager(SHAuctions plugin) {
         this.plugin = plugin;
-        // Décider si on utilise Vault pour les permissions numériques
-        // Pour l'instant, on le fait manuellement, mais on pourrait l'intégrer.
-        // this.useVaultPermissions = setupVaultPermissions();
-        this.useVaultPermissions = false; // Mettre à true si vous implémentez setupVaultPermissions() complètement
     }
-
-    // Optionnel: Intégration avec Vault Permissions si vous voulez gérer les groupes etc. plus finement
-    // Pour les limites numériques "shauctions.limit.X", une vérification manuelle est souvent suffisante et plus simple.
-    /*
-    private boolean setupVaultPermissions() {
-        if (plugin.getServer().getPluginManager().getPlugin("Vault") == null) {
-            return false;
-        }
-        RegisteredServiceProvider<Permission> rsp = plugin.getServer().getServicesManager().getRegistration(Permission.class);
-        if (rsp == null) {
-            return false;
-        }
-        vaultPermission = rsp.getProvider();
-        return vaultPermission != null;
-    }
-    */
 
     /**
      * Obtient le nombre maximum d'items qu'un joueur peut lister, basé sur ses permissions.
@@ -103,17 +80,4 @@ public class PermissionManager {
         return resolveNumericLimit(player, "shauctions.bidlimit.", maxBidListings);
     }
 
-    /**
-     * Vérifie si un joueur a une permission spécifique.
-     *
-     * @param player         Le joueur.
-     * @param permissionNode Le nœud de permission.
-     * @return true si le joueur a la permission.
-     */
-    public boolean hasPermission(Player player, String permissionNode) {
-        if (player == null || permissionNode == null || permissionNode.isEmpty()) {
-            return false; // Ou true si on considère qu'un joueur null a toutes les permissions (ops)
-        }
-        return player.hasPermission(permissionNode);
-    }
 }

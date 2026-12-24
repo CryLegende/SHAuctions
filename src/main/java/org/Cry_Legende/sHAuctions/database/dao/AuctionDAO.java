@@ -43,27 +43,6 @@ public interface AuctionDAO {
     int countActiveBidAuctions();
 
     /**
-     * Met à jour la meilleure offre d'une enchère.
-     *
-     * @param id         ID de l'enchère.
-     * @param bid        Montant de la nouvelle meilleure offre.
-     * @param bidderUuid UUID du nouvel enchérisseur.
-     * @param bidderName Nom du nouvel enchérisseur.
-     * @return true si la mise à jour a réussi.
-     */
-    boolean updateHighestBid(long id, double bid, UUID bidderUuid, String bidderName);
-
-    /**
-     * Prolonge l'échéance d'une enchère (protection anti-snipe : une offre de dernière seconde
-     * repousse la fin). Ne raccourcit jamais l'échéance et ne s'applique qu'aux enchères (BID).
-     *
-     * @param id                 ID de l'enchère.
-     * @param newExpireTimestamp Nouvelle échéance (timestamp UNIX en secondes).
-     * @return true si l'échéance a été prolongée.
-     */
-    boolean setExpireTimestamp(long id, long newExpireTimestamp);
-
-    /**
      * Récupère une enchère par son ID.
      *
      * @param id L'ID de l'enchère.
@@ -103,14 +82,6 @@ public interface AuctionDAO {
     List<AuctionItem> getAuctionsBySeller(UUID sellerUuid);
 
     /**
-     * Compte le nombre d'enchères actives pour un vendeur spécifique.
-     *
-     * @param sellerUuid L'UUID du vendeur.
-     * @return Le nombre d'items que le joueur a en vente.
-     */
-    int countAuctionsBySeller(UUID sellerUuid);
-
-    /**
      * Compte les ventes directes actives (type SALE) d'un vendeur.
      *
      * @param sellerUuid L'UUID du vendeur.
@@ -126,14 +97,6 @@ public interface AuctionDAO {
      */
     int countBidAuctionsBySeller(UUID sellerUuid);
 
-
-    /**
-     * Supprime une enchère de la base de données (ex: après un achat ou une annulation).
-     *
-     * @param id L'ID de l'enchère à supprimer.
-     * @return true si la suppression a réussi, false sinon.
-     */
-    boolean removeAuction(long id);
 
     /**
      * Récupère toutes les enchères qui ont expiré (expire_timestamp <= now).

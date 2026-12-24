@@ -20,8 +20,8 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Invendus en MariaDB. Récupérer un objet reste un UPDATE conditionnel ({@code claimed = 0}) : un seul
- * serveur peut le donner, même si le joueur clique sur deux serveurs à la suite.
+ * Invendus en MariaDB. Récupérer un objet est un UPDATE conditionnel ({@code claimed = 0}) : il n'est donné qu'une fois, même
+ * à deux clics à la suite.
  */
 public class MariaExpiredItemDAO implements ExpiredItemDAO {
 
@@ -139,7 +139,7 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
         if (removeOnlyClaimed) {
             sql = "DELETE FROM " + T + " WHERE claimed = 1";
         } else {
-            // Mêmes règles que SQLite : un objet d'enchère gagnée ou retiré par le staff n'est jamais détruit avant d'être récupéré
+            // Un objet d'enchère gagnée ou retiré par le staff n'est jamais détruit avant d'être récupéré
             sql = "DELETE FROM " + T + " WHERE claimed = 1 OR (expiration_timestamp < ? AND cancel_reason IS NULL AND NOT EXISTS ("
                 + "SELECT 1 FROM " + SharedDatabase.SOLD + " s WHERE s.original_auction_id = " + T + ".original_auction_id))";
         }

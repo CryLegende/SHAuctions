@@ -137,11 +137,6 @@ public final class AuctionCache implements AuctionDAO {
         }
     }
 
-    /** L'annonce n'est plus en vente : elle sort du cache sans relecture. */
-    public void forget(long id) {
-        apply(id, null, System.nanoTime());
-    }
-
     /** Même ligne, même état : l'objet déjà lu est gardé. */
     private static boolean same(AuctionItem a, AuctionItem b) {
         return a.getExpireTimestamp() == b.getExpireTimestamp() && Double.compare(a.getHighestBid(), b.getHighestBid()) == 0
@@ -245,11 +240,6 @@ public final class AuctionCache implements AuctionDAO {
     }
 
     @Override
-    public int countAuctionsBySeller(UUID sellerUuid) {
-        return active(null, sellerUuid, "own_sales_sort_order").size();
-    }
-
-    @Override
     public int countSaleAuctionsBySeller(UUID sellerUuid) {
         return active(AuctionItem.TYPE_SALE, sellerUuid, "own_sales_sort_order").size();
     }
@@ -277,27 +267,6 @@ public final class AuctionCache implements AuctionDAO {
             reload(id);
         }
         return id;
-    }
-
-    @Override
-    public boolean updateHighestBid(long id, double bid, UUID bidderUuid, String bidderName) {
-        boolean done = db.updateHighestBid(id, bid, bidderUuid, bidderName);
-        reload(id);
-        return done;
-    }
-
-    @Override
-    public boolean setExpireTimestamp(long id, long newExpireTimestamp) {
-        boolean done = db.setExpireTimestamp(id, newExpireTimestamp);
-        reload(id);
-        return done;
-    }
-
-    @Override
-    public boolean removeAuction(long id) {
-        boolean done = db.removeAuction(id);
-        forget(id);
-        return done;
     }
 
     /** Lecture de référence, en base : les échéances se décident sur la base, pas sur le cache. */

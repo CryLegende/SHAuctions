@@ -107,39 +107,6 @@ public class MariaAuctionDAO implements AuctionDAO {
     }
 
     @Override
-    public boolean updateHighestBid(long id, double bid, UUID bidderUuid, String bidderName) {
-        // Une mise passe par placeBid (transaction) ; cette écriture garde la même garde que SQLite.
-        String sql = "UPDATE " + T + " SET highest_bid = ?, highest_bidder_uuid = ?, highest_bidder_name = ? "
-            + "WHERE id = ? AND type = 'BID' AND " + VISIBLE + " AND expire_timestamp > ? AND (highest_bid IS NULL OR highest_bid < ?)";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setDouble(1, bid);
-            ps.setString(2, bidderUuid.toString());
-            ps.setString(3, bidderName);
-            ps.setLong(4, id);
-            ps.setLong(5, now());
-            ps.setDouble(6, bid);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Error updating highest bid for auction ID: " + id, e);
-            return false;
-        }
-    }
-
-    @Override
-    public boolean setExpireTimestamp(long id, long newExpireTimestamp) {
-        String sql = "UPDATE " + T + " SET expire_timestamp = ? WHERE id = ? AND type = 'BID' AND expire_timestamp < ?";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, newExpireTimestamp);
-            ps.setLong(2, id);
-            ps.setLong(3, newExpireTimestamp);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Error extending expire timestamp for auction ID: " + id, e);
-            return false;
-        }
-    }
-
-    @Override
     public AuctionItem getAuctionById(long id) {
         String sql = "SELECT " + COLUMNS + " FROM " + T + " WHERE id = ? AND " + VISIBLE + " AND expire_timestamp > ?";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -177,12 +144,6 @@ public class MariaAuctionDAO implements AuctionDAO {
     }
 
     @Override
-    public int countAuctionsBySeller(UUID sellerUuid) {
-        // Les annonces réservées comptent : elles sont encore à ce vendeur
-        return count("SELECT COUNT(*) FROM " + T + " WHERE seller_uuid = ? AND expire_timestamp > ?", sellerUuid.toString());
-    }
-
-    @Override
     public int countSaleAuctionsBySeller(UUID sellerUuid) {
         return count("SELECT COUNT(*) FROM " + T + " WHERE seller_uuid = ? AND type = 'SALE' AND expire_timestamp > ?", sellerUuid.toString());
     }
@@ -190,18 +151,6 @@ public class MariaAuctionDAO implements AuctionDAO {
     @Override
     public int countBidAuctionsBySeller(UUID sellerUuid) {
         return count("SELECT COUNT(*) FROM " + T + " WHERE seller_uuid = ? AND type = 'BID' AND expire_timestamp > ?", sellerUuid.toString());
-    }
-
-    @Override
-    public boolean removeAuction(long id) {
-        // Une annonce réservée n'est jamais retirée par ce chemin
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND " + VISIBLE)) {
-            ps.setLong(1, id);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Error removing auction by ID: " + id, e);
-            return false;
-        }
     }
 
     @Override

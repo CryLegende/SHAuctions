@@ -7,8 +7,6 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 public class ItemUtil {
 
@@ -82,42 +80,4 @@ public class ItemUtil {
         return new ArrayList<>(meta.getLore());
     }
 
-    public static ItemStack replacePlaceholders(ItemStack item, Map<String, String> placeholders) {
-        if (item == null || placeholders == null || placeholders.isEmpty()) {
-            return item != null ? item.clone() : null;
-        }
-        ItemStack newItem = item.clone();
-        ItemMeta meta = newItem.getItemMeta();
-        if (meta != null) {
-            if (meta.hasDisplayName()) {
-                String currentName = meta.getDisplayName();
-                String newName = currentName;
-                for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-                    if (entry.getKey() == null || entry.getValue() == null) continue;
-                    if (newName != null) {
-                        newName = newName.replace(entry.getKey(), entry.getValue());
-                    }
-                }
-                meta.setDisplayName(newName);
-            }
-            if (meta.hasLore() && meta.getLore() != null) {
-                List<String> currentLore = meta.getLore();
-                List<String> newLore = currentLore.stream()
-                    .map(line -> {
-                        if (line == null) return null;
-                        String tempLine = line;
-                        for (Map.Entry<String, String> entry : placeholders.entrySet()) {
-                            if (entry.getKey() == null || entry.getValue() == null) continue;
-                            tempLine = tempLine.replace(entry.getKey(), entry.getValue());
-                        }
-                        return tempLine;
-                    })
-                    .filter(line -> line != null)
-                    .collect(Collectors.toList());
-                meta.setLore(newLore);
-            }
-            newItem.setItemMeta(meta);
-        }
-        return newItem;
-    }
 }

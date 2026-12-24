@@ -89,21 +89,4 @@ public class PriceFormatterUtil {
         return num + " " + suffix;
     }
 
-    /**
-     * Formate un prix et ajoute le symbole de la monnaie.
-     * Préférer EconomyProvider.formatCurrency() si l'économie est active.
-     *
-     * @param price Le prix.
-     * @return Le prix formaté avec le symbole.
-     */
-    public static String formatPriceWithSymbol(double price) {
-        String formattedPrice = formatPrice(price);
-        String symbol = "$"; // Symbole par défaut
-        if (SHAuctions.getInstance() != null && SHAuctions.getInstance().getConfigManager() != null) {
-            symbol = SHAuctions.getInstance().getConfigManager().getString("economy.currency_symbol", "$");
-        }
-        // Gérer le placement du symbole (pourrait être configurable)
-        // Exemple simple: après avec un espace
-        return formattedPrice + " " + symbol;
-    }
 }

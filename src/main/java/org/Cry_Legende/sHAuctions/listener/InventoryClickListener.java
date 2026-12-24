@@ -3,7 +3,6 @@ package org.Cry_Legende.sHAuctions.listener;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.gui.AbstractMenu;
 import org.Cry_Legende.sHAuctions.gui.GUIManager;
-import org.Cry_Legende.sHAuctions.model.GuiItemDefinition; // Peut être utile ici
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;

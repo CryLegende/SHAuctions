@@ -131,20 +131,6 @@ public class AuctionItem {
     }
 
     /**
-     * Permet de définir explicitement l'ItemStack.
-     * Utile principalement si l'item est modifié après sa création (ce qui est rare pour une enchère).
-     *
-     * @param itemStack Le nouvel ItemStack.
-     */
-    public void setItemStack(ItemStack itemStack) {
-        this.itemStack = itemStack;
-        // Si l'itemStack est mis à jour, la représentation sérialisée initiale n'est plus pertinente
-        // pour les objets créés à partir d'un item sérialisé.
-        // Pour la simplicité, on ne gère pas la resérialisation automatique ici.
-        // Le getter getItemSerialized() s'en chargera si itemSerializedInitial était null.
-    }
-
-    /**
      * Récupère la représentation sérialisée (Base64) de l'ItemStack.
      * Si l'objet a été créé avec un ItemStack et non chargé depuis la DB,
      * cette méthode sérialisera l'ItemStack à la volée.
@@ -237,15 +223,6 @@ public class AuctionItem {
      */
     public double getCurrentBidOrStart() {
         return hasBid() ? highestBid : price;
-    }
-
-    /**
-     * Met à jour la meilleure offre en mémoire (après une mise à jour DB réussie).
-     */
-    public void setHighestBid(double highestBid, UUID bidderUuid, String bidderName) {
-        this.highestBid = highestBid;
-        this.highestBidderUuid = bidderUuid;
-        this.highestBidderName = bidderName;
     }
 
     @Override

@@ -22,7 +22,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -60,11 +59,6 @@ public class SalesHistoryMenu extends AbstractMenu {
 
     public UUID getTargetPlayerUuid() {
         return targetPlayerUuidView;
-    }
-
-    // Getter pour MenuRefreshListener (si jamais il doit vérifier les items spécifiques)
-    public List<SoldItem> getCurrentHistoryPageItems() {
-        return currentHistoryPageItems;
     }
 
     @Override

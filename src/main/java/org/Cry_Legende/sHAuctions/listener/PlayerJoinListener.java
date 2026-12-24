@@ -3,7 +3,6 @@ package org.Cry_Legende.sHAuctions.listener;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.database.dao.ExpiredItemDAO;
-import org.bukkit.Bukkit; // Import pour Bukkit.getScheduler()
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;

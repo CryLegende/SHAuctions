@@ -48,23 +48,6 @@ public class MenuDefinition {
         return items.get(slot);
     }
 
-    public Map<String, Object> getOptions() {
-        return options;
-    }
-
-    public <T> T getOption(String key, T defaultValue) {
-        if (options == null || !options.containsKey(key)) {
-            return defaultValue;
-        }
-        try {
-            return (T) options.get(key);
-        } catch (ClassCastException e) {
-            // Log l'erreur ou retourner la valeur par défaut
-            System.err.println("Error casting option '" + key + "' for menu '" + menuName + "'. Expected type: " + defaultValue.getClass().getName());
-            return defaultValue;
-        }
-    }
-
     /**
      * Option lue comme texte, quel que soit le type YAML (un {@code empty_slot: 22} est un entier : le cast générique
      * de {@link #getOption} ne lève son ClassCastException qu'au site d'appel, après coup).

@@ -3,14 +3,11 @@ package org.Cry_Legende.sHAuctions.database.impl;
 import org.Cry_Legende.sHAuctions.database.SharedDatabase;
 import org.Cry_Legende.sHAuctions.database.dao.SoldItemDAO;
 import org.Cry_Legende.sHAuctions.model.SoldItem;
-import org.Cry_Legende.sHAuctions.util.SerializationUtil;
-import org.bukkit.inventory.ItemStack;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,7 +17,7 @@ import java.util.function.BinaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Historique des ventes en MariaDB. Mêmes requêtes que la version SQLite. */
+/** Historique des ventes en MariaDB. */
 public class MariaSoldItemDAO implements SoldItemDAO {
 
     private static final String T = SharedDatabase.SOLD;
@@ -44,39 +41,6 @@ public class MariaSoldItemDAO implements SoldItemDAO {
     private String order() {
         String sort = String.valueOf(option.apply("display_options.sales_history_sort_order", "DESC")).toUpperCase();
         return " ORDER BY sold_timestamp " + ("ASC".equals(sort) ? "ASC" : "DESC");
-    }
-
-    @Override
-    public boolean addSoldItem(Long originalAuctionId, UUID sellerUuid, String sellerName, UUID buyerUuid, String buyerName, String itemName,
-                               ItemStack itemStack, double price, String type, boolean sellerNotified) {
-        String serialized = SerializationUtil.serializeItemStack(itemStack);
-        if (serialized == null) {
-            logger.severe("Failed to serialize item for sold_items: " + itemName);
-            return false;
-        }
-        String sql = "INSERT INTO " + T + " (original_auction_id, seller_uuid, seller_name, buyer_uuid, buyer_name, item_name, item_serialized, "
-            + "price, sold_timestamp, type, seller_notified) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            if (originalAuctionId != null) {
-                ps.setLong(1, originalAuctionId);
-            } else {
-                ps.setNull(1, Types.BIGINT);
-            }
-            ps.setString(2, sellerUuid.toString());
-            ps.setString(3, sellerName);
-            ps.setString(4, buyerUuid.toString());
-            ps.setString(5, buyerName);
-            ps.setString(6, itemName);
-            ps.setString(7, serialized);
-            ps.setDouble(8, price);
-            ps.setLong(9, System.currentTimeMillis() / 1000L);
-            ps.setString(10, type != null ? type : "SALE");
-            ps.setInt(11, sellerNotified ? 1 : 0);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not add sold item to database", e);
-            return false;
-        }
     }
 
     @Override
@@ -124,16 +88,6 @@ public class MariaSoldItemDAO implements SoldItemDAO {
     @Override
     public int countSalesBySeller(UUID sellerUuid) {
         return count("SELECT COUNT(*) FROM " + T + " WHERE seller_uuid = ?", sellerUuid.toString());
-    }
-
-    @Override
-    public List<SoldItem> getPurchasesByBuyer(UUID buyerUuid, int page, int itemsPerPage) {
-        return page("SELECT " + COLUMNS + " FROM " + T + " WHERE buyer_uuid = ?" + order(), page, itemsPerPage, buyerUuid.toString());
-    }
-
-    @Override
-    public int countPurchasesByBuyer(UUID buyerUuid) {
-        return count("SELECT COUNT(*) FROM " + T + " WHERE buyer_uuid = ?", buyerUuid.toString());
     }
 
     @Override
@@ -193,17 +147,6 @@ public class MariaSoldItemDAO implements SoldItemDAO {
             }
         }
         return out;
-    }
-
-    @Override
-    public int clearOldSoldItems(long olderThanTimestamp) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE sold_timestamp < ?")) {
-            ps.setLong(1, olderThanTimestamp);
-            return ps.executeUpdate();
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Error clearing old sold items", e);
-            return 0;
-        }
     }
 
     private List<SoldItem> page(String sql, int page, int itemsPerPage, String param) {

@@ -62,10 +62,6 @@ public class ExpiredItem {
         return this.itemStack;
     }
 
-    public void setItemStack(ItemStack itemStack) {
-        this.itemStack = itemStack;
-    }
-
     public String getItemSerialized() {
         // Un ExpiredItem est typiquement créé avec une chaîne sérialisée.
         return itemSerializedInitial;
@@ -75,26 +71,11 @@ public class ExpiredItem {
         return expirationTimestamp;
     }
 
-    public boolean isClaimed() {
-        return claimed;
-    }
-
     /**
      * Raison d'annulation staff, ou null si l'item a simplement expiré.
      */
     public String getCancelReason() {
         return cancelReason;
-    }
-
-    /**
-     * True si cet item a été annulé par le staff (et non simplement expiré).
-     */
-    public boolean isStaffCancelled() {
-        return cancelReason != null && !cancelReason.isEmpty();
-    }
-
-    public void setClaimed(boolean claimed) {
-        this.claimed = claimed;
     }
 
     @Override

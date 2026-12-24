@@ -3,11 +3,10 @@ package org.Cry_Legende.sHAuctions.economy;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.Cry_Legende.sHAuctions.SHAuctions;
+import org.Cry_Legende.sHAuctions.util.PriceFormatterUtil;
 import org.bukkit.OfflinePlayer;
-import org.bukkit.entity.Player;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
-import java.util.logging.Level;
 
 public class EconomyProvider {
 
@@ -45,16 +44,11 @@ public class EconomyProvider {
         return true;
     }
 
-    public String getEconomyName() {
-        if (!isEconomyReady()) return "None (Disabled or Not Found)";
-        return economy.getName();
-    }
-
     public boolean isEconomyReady() {
         return this.vaultEnabled && this.economy != null;
     }
 
-    public boolean hasEnough(OfflinePlayer player, double amount) { // Changé Player en OfflinePlayer pour plus de flexibilité
+    public boolean hasEnough(OfflinePlayer player, double amount) {
         if (!isEconomyReady()) {
             return true;
         }
@@ -62,20 +56,14 @@ public class EconomyProvider {
         return economy.has(player, amount);
     }
 
-    /**
-     * Retire de l'argent du compte d'un joueur EN LIGNE.
-     *
-     * @param player Le joueur en ligne.
-     * @param amount Le montant à retirer (doit être positif).
-     * @return true si la transaction a réussi.
-     */
-    public boolean withdraw(Player player, double amount) {
+    /** Retire de l'argent à un joueur, connecté ou non. Vrai si c'est fait. */
+    public boolean withdraw(OfflinePlayer player, double amount) {
         if (!isEconomyReady()) {
             plugin.getLogger().warning("Attempted to withdraw money while economy is not ready!");
             return false;
         }
         if (amount <= 0) {
-            plugin.getLogger().fine("Attempted to withdraw zero or negative amount: " + amount + " from player " + player.getName());
+            plugin.getLogger().fine("Attempted to withdraw zero or negative amount: " + amount + " from " + player.getName());
             return amount == 0;
         }
         EconomyResponse response = economy.withdrawPlayer(player, amount);
@@ -85,37 +73,14 @@ public class EconomyProvider {
         return response.transactionSuccess();
     }
 
-    /**
-     * Retire de l'argent du compte d'un joueur (EN LIGNE OU HORS LIGNE).
-     *
-     * @param player Le joueur (OfflinePlayer).
-     * @param amount Le montant à retirer (doit être positif).
-     * @return true si la transaction a réussi.
-     */
-    public boolean withdraw(OfflinePlayer player, double amount) { // << SURCHARGE AJOUTÉE
-        if (!isEconomyReady()) {
-            plugin.getLogger().warning("Attempted to withdraw money while economy is not ready!");
-            return false;
-        }
-        if (amount <= 0) {
-            plugin.getLogger().fine("Attempted to withdraw zero or negative amount: " + amount + " from OfflinePlayer " + player.getName());
-            return amount == 0;
-        }
-        EconomyResponse response = economy.withdrawPlayer(player, amount); // Vault supporte OfflinePlayer ici
-        if (!response.transactionSuccess()) {
-            plugin.getLogger().warning("Failed to withdraw " + formatCurrency(amount) + " from OfflinePlayer " + player.getName() + ". Reason: " + response.errorMessage);
-        }
-        return response.transactionSuccess();
-    }
-
-
+    /** Verse de l'argent à un joueur, connecté ou non. Vrai si c'est fait. */
     public boolean deposit(OfflinePlayer player, double amount) {
         if (!isEconomyReady()) {
             plugin.getLogger().warning("Attempted to deposit money while economy is not ready!");
             return false;
         }
         if (amount <= 0) {
-            plugin.getLogger().fine("Attempted to deposit zero or negative amount: " + amount + " to OfflinePlayer " + player.getName());
+            plugin.getLogger().fine("Attempted to deposit zero or negative amount: " + amount + " to " + player.getName());
             return amount == 0;
         }
         EconomyResponse response = economy.depositPlayer(player, amount);
@@ -144,34 +109,7 @@ public class EconomyProvider {
         if (Math.abs(amount) < threshold) {
             return base;
         }
-        return base + " (" + abbreviate(amount) + ")";
-    }
-
-    /**
-     * Abrège un montant : milliers (k), millions (M), milliards (Md).
-     */
-    public String abbreviate(double amount) {
-        double abs = Math.abs(amount);
-        String suffix;
-        double value;
-        if (abs >= 1_000_000_000d) {
-            value = amount / 1_000_000_000d;
-            suffix = "Md";
-        } else if (abs >= 1_000_000d) {
-            value = amount / 1_000_000d;
-            suffix = "M";
-        } else if (abs >= 1_000d) {
-            value = amount / 1_000d;
-            suffix = "k";
-        } else {
-            return String.valueOf((long) amount);
-        }
-        // Jusqu'à 2 décimales, sans zéros inutiles.
-        String num = String.format(java.util.Locale.FRANCE, "%.2f", value);
-        if (num.contains(",")) {
-            num = num.replaceAll("0+$", "").replaceAll(",$", "");
-        }
-        return num + " " + suffix;
+        return base + " (" + PriceFormatterUtil.abbreviate(amount) + ")";
     }
 
     public String getCurrencySymbol() {

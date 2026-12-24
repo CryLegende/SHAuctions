@@ -16,7 +16,6 @@ import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.database.dao.AuctionDAO;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
-import org.Cry_Legende.sHAuctions.util.ItemUtil;
 import org.Cry_Legende.sHAuctions.util.TimeUtil;
 import org.Cry_Legende.socle.ViaSupport;
 import org.bukkit.Bukkit;

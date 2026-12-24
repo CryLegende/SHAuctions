@@ -108,10 +108,6 @@ public class ChatInputManager {
         pending.put(playerUuid, new PendingInput(InputType.CANCEL_REASON, auctionId));
     }
 
-    public boolean hasPending(UUID playerUuid) {
-        return pending.containsKey(playerUuid);
-    }
-
     /**
      * Consulte la saisie en attente sans la retirer (null si aucune ou périmée).
      */

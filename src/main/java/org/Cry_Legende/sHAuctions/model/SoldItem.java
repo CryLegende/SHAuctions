@@ -75,10 +75,6 @@ public class SoldItem {
         return this.itemStack;
     }
 
-    public void setItemStack(ItemStack itemStack) {
-        this.itemStack = itemStack;
-    }
-
     public String getItemSerialized() {
         // Un SoldItem est typiquement créé avec une chaîne sérialisée, donc on la retourne.
         // Si jamais il était créé d'une autre manière (improbable pour ce modèle),

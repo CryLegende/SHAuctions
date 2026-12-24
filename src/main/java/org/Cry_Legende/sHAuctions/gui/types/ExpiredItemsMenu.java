@@ -20,7 +20,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,11 +36,6 @@ public class ExpiredItemsMenu extends AbstractMenu {
         this.expiredItemDAO = plugin.getDatabaseManager().getExpiredItemDAO();
         this.auctionManager = plugin.getAuctionManager();
         this.currentExpiredPageItems = new ArrayList<>();
-    }
-
-    // Getter pour MenuRefreshListener (si jamais il doit vérifier les items spécifiques)
-    public List<ExpiredItem> getCurrentExpiredPageItems() {
-        return currentExpiredPageItems;
     }
 
     @Override

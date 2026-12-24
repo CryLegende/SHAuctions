@@ -34,16 +34,15 @@ import org.Cry_Legende.sHAuctions.util.SerializationUtil;
 import org.Cry_Legende.sHAuctions.vente.FenetreVente;
 
 import org.Cry_Legende.socle.DialogBlindness;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
 import java.util.Map;
 import java.util.logging.Level;
 
@@ -85,13 +84,7 @@ public class SHAuctions extends JavaPlugin {
     @Override
     public void onEnable() {
         instance = this;
-        // Premier chargement à chaud : Paper n'enregistre pas les permissions de plugin.yml, les joueurs seraient refusés
-        PluginManager permissions = getServer().getPluginManager();
-        for (Permission permission : getPluginMeta().getPermissions()) {
-            if (permissions.getPermission(permission.getName()) == null) {
-                permissions.addPermission(permission);
-            }
-        }
+        Socle.demarrer(this);
         fils = new Fils(this);
         SerializationUtil.init(getLogger());
 
@@ -408,10 +401,6 @@ public class SHAuctions extends JavaPlugin {
     /** Enchères suivies par les joueurs. */
     public SuiviEncheres getSuivis() {
         return suivis;
-    }
-
-    public MenuRefreshListener getMenuRefreshListener() {
-        return menuRefreshListener;
     }
 
     /** Fil principal et fils des traitements de l'HDV. */
