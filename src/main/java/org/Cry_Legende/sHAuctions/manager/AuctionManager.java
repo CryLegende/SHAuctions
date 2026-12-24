@@ -350,6 +350,7 @@ public class AuctionManager {
                 messageManager.getMessage(id == SharedFlows.ITEM_NOT_REMOVED ? "erreurs-detail.retrait-inventaire" : "erreurs-detail.enregistrement", false)));
             return;
         }
+        saveNow(seller);
         boolean bid = AuctionItem.TYPE_BID.equals(type);
         String itemName = getItemNameForMessage(itemToSell);
         if (bid) {
@@ -556,6 +557,18 @@ public class AuctionManager {
      */
     void giveOrDrop(Player player, ItemStack item) {
         Dons.donner(player, item);
+        saveNow(player);
+    }
+
+    /**
+     * Écrit tout de suite l'inventaire du joueur, que le serveur n'enregistre sinon que toutes les quelques minutes. La base a déjà
+     * changé : sans cela, un serveur coupé net rendrait au vendeur un objet déjà en vente, ou perdrait celui qu'un acheteur a payé.
+     * Fil principal.
+     */
+    public void saveNow(Player player) {
+        if (Fils.present(player)) {
+            player.saveData();
+        }
     }
 
     /**

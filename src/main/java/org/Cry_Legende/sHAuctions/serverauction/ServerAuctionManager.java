@@ -564,6 +564,7 @@ public final class ServerAuctionManager {
                 plugin.getLogger().log(Level.SEVERE, "Lot " + lot.id() + " (annonce " + auctionId + ") : la commande « " + line + " » a échoué pour " + player.getName() + ".", e);
             }
         }
+        plugin.getAuctionManager().saveNow(player);
         String prefix = lot.kind() == Kind.ENCHERE ? "encheres-serveur" : "ventes-serveur";
         plugin.getAuctionManager().writeLog(prefix + "-livraison", prefix, "%player% -> reçoit le lot %lot% (%item%)",
             "%player%", player.getName(),
