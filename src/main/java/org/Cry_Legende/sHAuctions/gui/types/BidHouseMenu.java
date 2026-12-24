@@ -226,7 +226,7 @@ public class BidHouseMenu extends AbstractMenu {
                 plugin.getMessageManager().sendMessage(viewer, "cancel_reason_prompt");
                 return;
             } else if (auctionItem.getSellerUuid().equals(viewer.getUniqueId()) && plugin.getConfigManager().getBoolean("misc.allow_self_cancel", true)) {
-                plugin.getAuctionManager().cancelAuction(viewer, auctionItem.getId(), false, null, this::open);
+                plugin.getAuctionManager().cancelAuction(viewer, auctionItem.getId(), false, null, this::refresh);
                 return;
             }
         }

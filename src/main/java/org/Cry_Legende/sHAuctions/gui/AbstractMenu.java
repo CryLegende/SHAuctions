@@ -6,6 +6,7 @@ import org.Cry_Legende.sHAuctions.config.MenuConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
+import org.Cry_Legende.sHAuctions.util.Fils;
 import org.Cry_Legende.sHAuctions.util.ItemUtil;
 import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 
@@ -78,6 +79,11 @@ public abstract class AbstractMenu implements InventoryHolder {
      *                   (misc.sound_navigation). Une ouverture par commande ne fait aucun bruit.
      */
     public void open(boolean navigation) {
+        open(navigation, false);
+    }
+
+    /** @param refresh le menu est déjà à l'écran : fermé pendant la lecture de la base, il ne se rouvre pas */
+    private void open(boolean navigation, boolean refresh) {
         if (menuDefinition == null) {
             viewer.sendMessage(plugin.getMessageManager().getMessage("gui_menu_missing", false, Map.of("menu", String.valueOf(menuName))));
             if (viewer.getOpenInventory().getTopInventory().getHolder(false) == this) {
@@ -87,10 +93,14 @@ public abstract class AbstractMenu implements InventoryHolder {
         }
         if (readsDatabase()) {
             // Lu hors du fil principal, une lecture à la fois par joueur, affiché au tick suivant
-            org.Cry_Legende.sHAuctions.util.Fils fils = plugin.getFils();
+            Fils fils = plugin.getFils();
             fils.lire(viewer.getUniqueId(), () -> {
                 loadData();
-                fils.plusTard(() -> show(navigation));
+                fils.plusTard(() -> {
+                    if (!refresh || guiManager.getOpenMenu(viewer) == this) {
+                        show(navigation);
+                    }
+                });
             });
             return;
         }
@@ -98,7 +108,7 @@ public abstract class AbstractMenu implements InventoryHolder {
     }
 
     private void show(boolean navigation) {
-        if (viewer == null || !viewer.isOnline()) {
+        if (!Fils.present(viewer)) {
             return;
         }
 
@@ -110,13 +120,6 @@ public abstract class AbstractMenu implements InventoryHolder {
         this.inventory = Bukkit.createInventory(this, menuDefinition.getSize(), title);
 
         initializeItems(); // Remplit this.inventory (appelle populateStaticItems à la fin)
-
-        if (viewer == null || !viewer.isOnline()) {
-            plugin.getLogger().warning("Viewer for menu " + menuName + " became invalid before opening inventory.");
-            guiManager.removeOpenMenu(viewer);
-            return;
-        }
-
         viewer.openInventory(this.inventory);
         guiManager.getOpenMenus().put(viewer.getUniqueId(), this);
 
@@ -135,14 +138,10 @@ public abstract class AbstractMenu implements InventoryHolder {
      * S'assure que le joueur a toujours ce menu ouvert.
      */
     public void refresh() {
-        if (viewer == null || !viewer.isOnline() || guiManager.getOpenMenu(viewer) != this) {
-            // Le joueur a fermé le menu ou a ouvert un autre menu entre-temps, ou est hors ligne.
-            // Ne pas tenter de rafraîchir.
-            if (viewer != null) guiManager.removeOpenMenu(viewer); // Nettoyer s'il est encore dans la map
-            return;
+        // Fermé, remplacé par un autre menu ou joueur parti : rien à rafraîchir
+        if (Fils.present(viewer) && guiManager.getOpenMenu(viewer) == this) {
+            open(false, true);
         }
-        // Appeler open() avec playOpenSound = false pour reconstruire et rouvrir.
-        open(false);
     }
 
     @SuppressWarnings("unchecked")
