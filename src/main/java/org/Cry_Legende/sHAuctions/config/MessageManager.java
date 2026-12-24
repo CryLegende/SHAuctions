@@ -66,9 +66,7 @@ public class MessageManager {
         }
         try {
             return FichierConfig.charger(plugin, "messages.yml");
-        } catch (InvalidConfigurationException e) {
-            throw new ConfigLoadException("messages.yml", e.getCause() instanceof InvalidConfigurationException c ? c : e);
-        } catch (IOException e) {
+        } catch (IOException | InvalidConfigurationException e) {
             throw new ConfigLoadException("messages.yml", e);
         }
     }

@@ -2,8 +2,6 @@ package org.Cry_Legende.sHAuctions.config;
 
 import org.bukkit.configuration.InvalidConfigurationException;
 
-import java.io.IOException;
-
 /** Fichier de configuration illisible : porte le nom du fichier et l'erreur à montrer à l'expéditeur du reload. */
 public class ConfigLoadException extends Exception {
 
@@ -18,13 +16,10 @@ public class ConfigLoadException extends Exception {
         return file;
     }
 
-    /** Erreur de lecture sur une seule ligne, sans l'extrait de YAML qui l'accompagne. */
+    /** « ligne 12 : un guillemet ouvert et jamais refermé », sur une ligne et sans le nom du fichier, que {@link #getFile} donne déjà. */
     private static String summary(Exception cause) {
-        String text = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
-        text = text.replaceAll("\\s+", " ").trim();
-        if (cause instanceof InvalidConfigurationException || cause instanceof IOException) {
-            return text.length() > 220 ? text.substring(0, 220) + "..." : text;
-        }
-        return text;
+        Throwable clear = cause instanceof InvalidConfigurationException && cause.getCause() != null ? cause.getCause() : cause;
+        String text = clear.getMessage() == null ? clear.getClass().getSimpleName() : clear.getMessage();
+        return text.replaceAll("\\s+", " ").trim();
     }
 }

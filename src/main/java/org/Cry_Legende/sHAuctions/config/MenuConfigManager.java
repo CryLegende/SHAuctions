@@ -3,6 +3,7 @@ package org.Cry_Legende.sHAuctions.config;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
+import org.Cry_Legende.socle.FichierConfig;
 
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -68,9 +69,9 @@ public class MenuConfigManager {
 
         for (File menuFile : menuFiles) {
             String menuName = menuFile.getName().replace(".yml", "");
-            YamlConfiguration menuConfig = new YamlConfiguration();
+            YamlConfiguration menuConfig;
             try {
-                menuConfig.load(menuFile);
+                menuConfig = FichierConfig.lire(menuFile.toPath());
             } catch (IOException | InvalidConfigurationException e) {
                 ConfigLoadException failure = new ConfigLoadException("menus/" + menuFile.getName(), e);
                 if (strict) {

@@ -70,9 +70,7 @@ public class ConfigManager {
         }
         try {
             return FichierConfig.charger(plugin, "config.yml", CONTENUS);
-        } catch (InvalidConfigurationException e) {
-            throw new ConfigLoadException("config.yml", e.getCause() instanceof InvalidConfigurationException c ? c : e);
-        } catch (IOException e) {
+        } catch (IOException | InvalidConfigurationException e) {
             throw new ConfigLoadException("config.yml", e);
         }
     }

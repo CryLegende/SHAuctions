@@ -115,9 +115,7 @@ public final class MemeObjet {
             try (Reader lecteur = Files.newBufferedReader(new File(plugin.getDataFolder(), FICHIER).toPath(), StandardCharsets.UTF_8)) {
                 return lire(lecteur);
             }
-        } catch (InvalidConfigurationException e) {
-            throw new ConfigLoadException(FICHIER, e.getCause() instanceof InvalidConfigurationException c ? c : e);
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IOException | InvalidConfigurationException | IllegalArgumentException e) {
             throw new ConfigLoadException(FICHIER, e);
         }
     }
