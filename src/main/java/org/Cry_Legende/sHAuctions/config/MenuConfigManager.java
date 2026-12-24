@@ -1,9 +1,8 @@
-package org.Cry_Legende.sHAuctions.config; // Le package est déjà config, donc MessageManager est au même niveau
+package org.Cry_Legende.sHAuctions.config;
 
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.model.GuiItemDefinition;
 import org.Cry_Legende.sHAuctions.model.MenuDefinition;
-// import org.Cry_Legende.sHAuctions.util.ChatUtil; // Commenté pour l'instant
 
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -23,6 +22,9 @@ import java.util.stream.Collectors;
 
 public class MenuConfigManager {
 
+    private static final List<String> MENUS = List.of("main_auction_house.yml", "auction_bids.yml", "confirm_purchase.yml",
+        "expired_items.yml", "own_sales.yml", "sales_history.yml", "wanted_requests.yml", "own_wanted_requests.yml");
+
     private final SHAuctions plugin;
     private final File menusFolder;
     // Remplacée d'un bloc par le reload : un menu déjà ouvert garde sa définition jusqu'à sa fermeture
@@ -33,7 +35,7 @@ public class MenuConfigManager {
         this.menusFolder = new File(plugin.getDataFolder(), "menus");
     }
 
-    /** Lecture au démarrage : un menu illisible est ignoré (et jamais réécrit), les autres restent disponibles. */
+    /** Lecture au démarrage : un menu illisible (jamais réécrit) laisse la place à celui du jar. */
     public void loadMenus() {
         try {
             this.menuDefinitions = readMenus(false);
@@ -56,37 +58,12 @@ public class MenuConfigManager {
 
     private Map<String, MenuDefinition> readMenus(boolean strict) throws ConfigLoadException {
         Map<String, MenuDefinition> loaded = new HashMap<>();
-        if (!menusFolder.exists()) {
-            if (menusFolder.mkdirs()) {
-                plugin.getLogger().info("Menus directory created at: " + menusFolder.getPath());
-                saveDefaultMenuIfNotExists("main_auction_house.yml");
-                saveDefaultMenuIfNotExists("auction_bids.yml");
-                saveDefaultMenuIfNotExists("confirm_purchase.yml");
-                saveDefaultMenuIfNotExists("expired_items.yml");
-                saveDefaultMenuIfNotExists("own_sales.yml");
-                saveDefaultMenuIfNotExists("sales_history.yml");
-            } else {
-                plugin.getLogger().severe("Could not create menus directory! GUIs may not work.");
-                return loaded;
-            }
-        }
-
-        // Menus ajoutés après l'installation : créés s'ils manquent, même si le dossier existait déjà
-        saveDefaultMenuIfNotExists("wanted_requests.yml");
-        saveDefaultMenuIfNotExists("own_wanted_requests.yml");
-
+        // Un menu qui manque (première installation, fichier supprimé) est remis depuis le jar : le plugin les ouvre tous par leur nom
+        MENUS.forEach(this::saveDefaultMenuIfNotExists);
         File[] menuFiles = menusFolder.listFiles((dir, name) -> name.toLowerCase().endsWith(".yml"));
-        if (menuFiles == null || menuFiles.length == 0) {
-            plugin.getLogger().warning("No menu configuration files found in " + menusFolder.getPath() + ". Creating default examples if they don't exist.");
-            saveDefaultMenuIfNotExists("main_auction_house.yml");
-            saveDefaultMenuIfNotExists("auction_bids.yml");
-            saveDefaultMenuIfNotExists("confirm_purchase.yml");
-            // ... etc
-            menuFiles = menusFolder.listFiles((dir, name) -> name.toLowerCase().endsWith(".yml"));
-            if (menuFiles == null || menuFiles.length == 0) {
-                plugin.getLogger().severe("Still no menu files after attempting to create defaults. GUIs will be unavailable.");
-                return loaded;
-            }
+        if (menuFiles == null) {
+            plugin.getLogger().severe("Could not read " + menusFolder.getPath() + ": GUIs will be unavailable.");
+            return loaded;
         }
 
         for (File menuFile : menuFiles) {
@@ -99,8 +76,11 @@ public class MenuConfigManager {
                 if (strict) {
                     throw failure;
                 }
-                plugin.getLogger().severe(failure.getFile() + " illisible (" + failure.getMessage() + ") : menu ignoré, fichier non modifié.");
-                continue;
+                plugin.getLogger().severe(failure.getFile() + " illisible (" + failure.getMessage() + ") : menu du jar utilisé, fichier non modifié.");
+                menuConfig = ConfigManager.fromJar(plugin, "menus/" + menuFile.getName());
+                if (menuConfig.getKeys(false).isEmpty()) {
+                    continue;
+                }
             }
 
             try {
@@ -136,7 +116,6 @@ public class MenuConfigManager {
 
 
     private MenuDefinition parseMenuDefinition(String menuName, FileConfiguration config, File fileOrigin) {
-        // Utiliser MessageManager.translateColors au lieu de ChatUtil.translateColors
         String title = MessageManager.translateColors(config.getString("title", "&cMenu Title Missing"));
         int size = config.getInt("size", 54);
         if (size % 9 != 0 || size < 9 || size > 54) {
@@ -168,7 +147,7 @@ public class MenuConfigManager {
 
                     String displayName = MessageManager.translateColors(itemConfig.getString("name"));
                     List<String> lore = itemConfig.getStringList("lore").stream()
-                        .map(MessageManager::translateColors) // Utiliser MessageManager.translateColors ici aussi
+                        .map(MessageManager::translateColors)
                         .collect(Collectors.toList());
 
                     String actionType = itemConfig.getString("action.type", "NONE").toUpperCase();
@@ -205,7 +184,7 @@ public class MenuConfigManager {
 
             String displayName = MessageManager.translateColors(auctionItemFormatSection.getString("name", "&f{ItemName}"));
             List<String> lore = auctionItemFormatSection.getStringList("lore").stream()
-                .map(MessageManager::translateColors) // Utiliser MessageManager.translateColors
+                .map(MessageManager::translateColors)
                 .collect(Collectors.toList());
             auctionItemFormat = new GuiItemDefinition(-1, material, displayName, lore, "AUCTION_ITEM_DISPLAY", null, new HashMap<>(), false, null);
         }
