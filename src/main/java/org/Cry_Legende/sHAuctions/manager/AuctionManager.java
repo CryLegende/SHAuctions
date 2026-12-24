@@ -261,15 +261,7 @@ public class AuctionManager {
 
     /** Vente directe de l'objet en main (fil principal) : vérifications, puis la mise en vente hors du fil principal. */
     public boolean createAuction(Player seller, ItemStack itemInHand, double price, long durationInSeconds) {
-        double minPrice = configManager.getDouble("auction_limits.min_price", 0.01);
-        double maxPriceConfig = configManager.getDouble("auction_limits.max_price", 0);
-        if (price < minPrice || (maxPriceConfig > 0 && price > maxPriceConfig)) {
-            messageManager.sendMessage(seller, "invalid_price", Map.of(
-                "min_price", economyProvider.formatCurrency(minPrice),
-                "max_price", economyProvider.formatCurrency(maxPriceConfig)));
-            return false;
-        }
-        if (!canListSale(seller, itemInHand) || !durationAllowed(seller, durationInSeconds)) {
+        if (!priceAllowed(seller, price, false) || !canListSale(seller, itemInHand) || !durationAllowed(seller, durationInSeconds)) {
             return false;
         }
         list(seller, itemInHand, price, durationInSeconds, AuctionItem.TYPE_SALE);
@@ -284,12 +276,7 @@ public class AuctionManager {
             messageManager.sendMessage(seller, "no_item_in_hand");
             return false;
         }
-        double minStart = configManager.getDouble("bids.min_starting_price", configManager.getDouble("auction_limits.min_price", 0.01));
-        double maxStart = configManager.getDouble("bids.max_starting_price", configManager.getDouble("auction_limits.max_price", 0));
-        if (startingPrice < minStart || (maxStart > 0 && startingPrice > maxStart)) {
-            messageManager.sendMessage(seller, "invalid_price", Map.of(
-                "min_price", economyProvider.formatCurrency(minStart),
-                "max_price", economyProvider.formatCurrency(maxStart)));
+        if (!priceAllowed(seller, startingPrice, true)) {
             return false;
         }
         if (isItemBlacklisted(itemInHand)) {
@@ -309,6 +296,25 @@ public class AuctionManager {
         return true;
     }
 
+    /** Prix d'une vente ou départ d'une enchère accepté ; sinon le joueur reçoit les limites. {@code NaN} : prix illisible. */
+    private boolean priceAllowed(Player seller, double price, boolean bid) {
+        double min = configManager.getDouble("auction_limits.min_price", 0.01);
+        double max = configManager.getDouble("auction_limits.max_price", 0);
+        if (bid) {
+            min = configManager.getDouble("bids.min_starting_price", min);
+            max = configManager.getDouble("bids.max_starting_price", max);
+        }
+        // Un prix qui n'est pas un nombre passerait les comparaisons, l'infini rendrait l'annonce invendable
+        if (Double.isFinite(price) && price > 0 && price >= min && (max <= 0 || price <= max)) {
+            return true;
+        }
+        messageManager.sendMessage(seller, "invalid_price", Map.of(
+            "min_price", economyProvider.formatCurrency(min),
+            "max_price", economyProvider.formatCurrency(max)));
+        return false;
+    }
+
+    /** Durée acceptée ; sinon le joueur reçoit les limites. */
     private boolean durationAllowed(Player seller, long durationInSeconds) {
         long minDuration = configManager.getLong("auction_limits.min_duration_seconds", 3600);
         long maxDurationConf = configManager.getLong("auction_limits.max_duration_seconds", 604800);

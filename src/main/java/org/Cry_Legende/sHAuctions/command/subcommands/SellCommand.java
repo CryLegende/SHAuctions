@@ -12,9 +12,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public class SellCommand implements SubCommand {
 
@@ -75,25 +73,7 @@ public class SellCommand implements SubCommand {
             return;
         }
 
-        double price;
-        try {
-            price = Double.parseDouble(args[0]);
-        } catch (NumberFormatException e) {
-            messageManager.sendMessage(player, "invalid_price", Map.of(
-                "min_price", String.valueOf(configManager.getDouble("auction_limits.min_price")),
-                "max_price", String.valueOf(configManager.getDouble("auction_limits.max_price"))
-            ));
-            return;
-        }
-
-        // NaN et l'infini passent les comparaisons min/max : annonce invendable
-        if (price <= 0 || !Double.isFinite(price)) { // Une vérification supplémentaire, AuctionManager fera le min_price
-            messageManager.sendMessage(player, "invalid_price", Map.of(
-                "min_price", String.valueOf(configManager.getDouble("auction_limits.min_price")),
-                "max_price", String.valueOf(configManager.getDouble("auction_limits.max_price"))
-            ));
-            return;
-        }
+        double price = price(args[0]);
 
         long durationSeconds;
         if (args.length >= 2) {
@@ -106,24 +86,17 @@ public class SellCommand implements SubCommand {
             durationSeconds = configManager.getLong("auction_limits.default_duration_seconds", 86400); // 24h par défaut
         }
 
-        // Vérifier les limites de durée min/max
-        long minDuration = configManager.getLong("auction_limits.min_duration_seconds", 3600);
-        long maxDurationConf = configManager.getLong("auction_limits.max_duration_seconds", 604800);
-        if (durationSeconds < minDuration || durationSeconds > maxDurationConf) {
-            messageManager.sendMessage(player, "invalid_duration", Map.of(
-                "min_duration", TimeUtil.formatDuration(minDuration),
-                "max_duration", TimeUtil.formatDuration(maxDurationConf)
-            ));
-            return;
-        }
+        // Vérifie le prix, l'objet, les limites et la durée, prévient le joueur et retire l'objet de l'inventaire
+        auctionManager.createAuction(player, itemInHand, price, durationSeconds);
+    }
 
-        // Appeler AuctionManager pour créer l'enchère
-        // L'AuctionManager s'occupera des autres vérifications (blacklist, limites de prix, etc.)
-        // et de retirer l'item de l'inventaire.
-        if (!auctionManager.createAuction(player, itemInHand, price, durationSeconds)) {
-            // Le message d'erreur spécifique est déjà envoyé par AuctionManager
+    /** Prix écrit par le joueur, {@code NaN} s'il ne se lit pas : il est alors refusé avec les limites. */
+    static double price(String raw) {
+        try {
+            return Double.parseDouble(raw);
+        } catch (NumberFormatException e) {
+            return Double.NaN;
         }
-        // Si createAuction est true, le message de succès est aussi envoyé par AuctionManager
     }
 
     @Override

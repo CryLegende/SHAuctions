@@ -13,7 +13,6 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 public class BidCommand implements SubCommand {
 
@@ -74,25 +73,7 @@ public class BidCommand implements SubCommand {
             return;
         }
 
-        double startingPrice;
-        try {
-            startingPrice = Double.parseDouble(args[0]);
-        } catch (NumberFormatException e) {
-            messageManager.sendMessage(player, "invalid_price", Map.of(
-                "min_price", String.valueOf(configManager.getDouble("bids.min_starting_price", configManager.getDouble("auction_limits.min_price"))),
-                "max_price", String.valueOf(configManager.getDouble("bids.max_starting_price", configManager.getDouble("auction_limits.max_price")))
-            ));
-            return;
-        }
-
-        // NaN passerait toutes les comparaisons (n'importe quelle mise serait acceptée), l'infini rendrait l'enchère impossible
-        if (startingPrice <= 0 || !Double.isFinite(startingPrice)) {
-            messageManager.sendMessage(player, "invalid_price", Map.of(
-                "min_price", String.valueOf(configManager.getDouble("bids.min_starting_price", configManager.getDouble("auction_limits.min_price"))),
-                "max_price", String.valueOf(configManager.getDouble("bids.max_starting_price", configManager.getDouble("auction_limits.max_price")))
-            ));
-            return;
-        }
+        double startingPrice = SellCommand.price(args[0]);
 
         long durationSeconds;
         if (args.length >= 2) {
@@ -104,16 +85,6 @@ public class BidCommand implements SubCommand {
         } else {
             durationSeconds = configManager.getLong("bids.default_duration_seconds",
                 configManager.getLong("auction_limits.default_duration_seconds", 86400));
-        }
-
-        long minDuration = configManager.getLong("auction_limits.min_duration_seconds", 3600);
-        long maxDurationConf = configManager.getLong("auction_limits.max_duration_seconds", 604800);
-        if (durationSeconds < minDuration || durationSeconds > maxDurationConf) {
-            messageManager.sendMessage(player, "invalid_duration", Map.of(
-                "min_duration", TimeUtil.formatDuration(minDuration),
-                "max_duration", TimeUtil.formatDuration(maxDurationConf)
-            ));
-            return;
         }
 
         auctionManager.createBidAuction(player, itemInHand, startingPrice, durationSeconds);
