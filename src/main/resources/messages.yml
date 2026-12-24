@@ -1,7 +1,5 @@
-# Messages configurables pour SHAuctions
-# Utilisez %placeholder% pour les variables dynamiques.
-# Vous pouvez utiliser les codes couleurs standards (&c, &l, etc.)
-# et les codes couleurs hexadécimaux (&#RRGGBB ou &x&R&R&G&G&B&B pour versions récentes).
+# Messages de SHAuctions. Les valeurs s'écrivent %nom%, les couleurs &c, &l… ou &#RRGGBB.
+# Un message vidé ('') n'est pas envoyé.
 
 item_not_found: '&cL''item demandé n''est plus disponible ou n''existe pas.'
 plugin_prefix: '' # Laissé vide car le préfixe est ajouté à chaque message individuellement

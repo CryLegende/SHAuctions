@@ -93,9 +93,12 @@ public class MessageManager {
 
     public String getMessage(String key, boolean withPrefix, Map<String, String> placeholders) {
         String message = messagesConfig.getString(key);
-        if (message == null || message.isEmpty()) {
+        if (message == null) {
             plugin.getLogger().warning("Missing message for key: " + key + " in messages.yml");
             return translateColors("&cMissing message: " + key);
+        }
+        if (message.isEmpty()) {
+            return ""; // vidé exprès : rien à dire
         }
 
         // Remplacer les placeholders %placeholder%
@@ -116,18 +119,24 @@ public class MessageManager {
     }
 
     public void sendMessage(CommandSender sender, String key) {
-        sender.sendMessage(getMessage(key));
+        sendMessage(sender, key, Map.of());
+    }
+
+    /** Envoie le message, avec le son de refus s'il en est un ; un message vidé dans messages.yml n'est pas envoyé. */
+    public void sendMessage(CommandSender sender, String key, Map<String, String> placeholders) {
+        send(sender, getMessage(key, true, placeholders));
         playRefusal(sender, key);
     }
 
-    public void sendMessage(CommandSender sender, String key, Map<String, String> placeholders) {
-        sender.sendMessage(getMessage(key, true, placeholders));
-        playRefusal(sender, key);
+    private static void send(CommandSender sender, String text) {
+        if (!text.isEmpty()) {
+            sender.sendMessage(text);
+        }
     }
 
     /** Refus : le message, toujours avec le son misc.sound_refus. */
     public void refuse(Player player, String key, Map<String, String> placeholders) {
-        player.sendMessage(getMessage(key, true, placeholders));
+        send(player, getMessage(key, true, placeholders));
         plugin.getConfigManager().play(player, plugin.getConfigManager().getString("misc.sound_refus"));
     }
 
