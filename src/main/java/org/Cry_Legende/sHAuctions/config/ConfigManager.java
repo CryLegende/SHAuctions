@@ -7,7 +7,9 @@ import org.Cry_Legende.socle.NomsJeu;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.bukkit.Material;
 import org.bukkit.Sound;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -17,7 +19,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -34,6 +35,8 @@ public class ConfigManager {
     /** Listes faites d'entrées du serveur : les exemples du jar n'y sont jamais ajoutés. */
     private static final String[] CONTENUS = {"encheres-serveur.lots", "ventes-serveur.lots", "item_blacklist",
         "recherches.mots-interdits"};
+
+    private static final Configuration NOTHING = new MemoryConfiguration();
 
     // Objets interdits à la vente, relus avec la config
     private volatile Set<Material> blacklist = Set.of();
@@ -53,9 +56,7 @@ public class ConfigManager {
             use(read());
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("config.yml illisible (" + e.getMessage() + ") : valeurs du jar utilisées, fichier non modifié.");
-            YamlConfiguration fallback = new YamlConfiguration();
-            attachDefaults(fallback);
-            use(fallback);
+            use(fromJar(plugin, "config.yml"));
         }
     }
 
@@ -99,72 +100,53 @@ public class ConfigManager {
         return blacklist.contains(material);
     }
 
-    private void attachDefaults(YamlConfiguration target) {
-        try (InputStream in = plugin.getResource("config.yml")) {
+    /** Un fichier du jar, quand celui du serveur est illisible. */
+    static YamlConfiguration fromJar(SHAuctions plugin, String name) {
+        try (InputStream in = plugin.getResource(name)) {
             if (in != null) {
-                target.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
+                return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
             }
         } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "config.yml de référence illisible", e);
+            plugin.getLogger().log(Level.WARNING, name + " du jar illisible", e);
         }
+        return new YamlConfiguration();
+    }
+
+    /**
+     * Valeurs du jar. Une option mal écrite (« 1 000 » pour un nombre) prend la sienne, comme l'annonce la console au chargement ; la
+     * valeur de secours donnée dans le code ne sert qu'à une option qui n'est pas dans le jar.
+     */
+    private Configuration jar() {
+        Configuration jar = config.getDefaults();
+        return jar == null ? NOTHING : jar;
     }
 
     public String getString(String path) {
-        return config.getString(path, "");
+        return getString(path, "");
     }
 
     public String getString(String path, String def) {
-        return config.getString(path, def);
-    }
-
-    public int getInt(String path) {
-        return config.getInt(path, 0);
+        return config.getString(path, jar().getString(path, def));
     }
 
     public int getInt(String path, int def) {
-        return config.getInt(path, def);
+        return config.getInt(path, jar().getInt(path, def));
     }
 
-    public long getLong(String path) { // << NOUVELLE MÉTHODE
-        return config.getLong(path, 0L);
-    }
-
-    public long getLong(String path, long def) { // << NOUVELLE MÉTHODE
-        return config.getLong(path, def);
-    }
-
-    public double getDouble(String path) {
-        return config.getDouble(path, 0.0);
+    public long getLong(String path, long def) {
+        return config.getLong(path, jar().getLong(path, def));
     }
 
     public double getDouble(String path, double def) {
-        return config.getDouble(path, def);
-    }
-
-    public boolean getBoolean(String path) {
-        return config.getBoolean(path, false);
+        return config.getDouble(path, jar().getDouble(path, def));
     }
 
     public boolean getBoolean(String path, boolean def) {
-        return config.getBoolean(path, def);
+        return config.getBoolean(path, jar().getBoolean(path, def));
     }
 
     public List<String> getStringList(String path) {
         return config.getStringList(path);
-    }
-
-    public List<String> getStringList(String path, List<String> def) {
-        List<String> list = config.getStringList(path);
-        return list.isEmpty() && !config.contains(path) ? def : list;
-    }
-
-    public Material getMaterial(String path, Material def) {
-        String materialName = getString(path);
-        if (materialName == null || materialName.isEmpty()) {
-            return def;
-        }
-        Material material = NomsJeu.materiau(materialName, plugin.getLogger(), "config.yml, " + path);
-        return material == null ? def : material;
     }
 
     public FileConfiguration getRawConfig() {

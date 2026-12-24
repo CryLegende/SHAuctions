@@ -16,13 +16,9 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -56,9 +52,7 @@ public class MessageManager {
             apply(read());
         } catch (ConfigLoadException e) {
             plugin.getLogger().severe("messages.yml illisible (" + e.getMessage() + ") : messages du jar utilisés, fichier non modifié.");
-            YamlConfiguration fallback = new YamlConfiguration();
-            attachDefaults(fallback);
-            apply(fallback);
+            apply(ConfigManager.fromJar(plugin, "messages.yml"));
         }
     }
 
@@ -83,16 +77,6 @@ public class MessageManager {
     public void apply(YamlConfiguration loaded) {
         this.messagesConfig = loaded;
         this.prefix = translateColors(loaded.getString("plugin_prefix", "&8[&6SHAuctions&8] &r"));
-    }
-
-    private void attachDefaults(YamlConfiguration target) {
-        try (InputStream in = plugin.getResource("messages.yml")) {
-            if (in != null) {
-                target.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));
-            }
-        } catch (IOException e) {
-            plugin.getLogger().log(Level.WARNING, "messages.yml de référence illisible", e);
-        }
     }
 
     public String getMessage(String key) {
