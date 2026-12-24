@@ -153,7 +153,7 @@ public abstract class AbstractMenu implements InventoryHolder {
             int slot = entry.getKey();
             if (slot < 0) continue; // item spécial, placé par le menu lui-même
             GuiItemDefinition itemDef = entry.getValue();
-            if (itemDef.isRequiresPermission() && (itemDef.getPermissionNode() == null || itemDef.getPermissionNode().isEmpty() || !viewer.hasPermission(itemDef.getPermissionNode()))) {
+            if (!itemDef.allows(viewer)) {
                 String replacementType = itemDef.getExtraData() != null ? (String) itemDef.getExtraData().get("replacement_if_no_perm_type") : null;
                 if ("SHOW_DISABLED".equalsIgnoreCase(replacementType)) {
                     Material replacementMat = Material.matchMaterial(itemDef.getExtraData().getOrDefault("replacement_material", "BARRIER").toString());

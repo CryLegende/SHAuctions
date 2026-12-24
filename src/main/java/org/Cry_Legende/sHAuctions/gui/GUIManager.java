@@ -223,6 +223,11 @@ public class GUIManager {
         if (itemDef == null || itemDef.getActionType() == null) {
             return;
         }
+        // Montré grisé (SHOW_DISABLED) ou droit perdu depuis l'ouverture : le bouton ne fait rien
+        if (!itemDef.allows(player)) {
+            plugin.getMessageManager().sendMessage(player, "no_permission");
+            return;
+        }
         String actionType = itemDef.getActionType().toUpperCase();
         String actionValue = itemDef.getActionValue();
         plugin.getLogger().fine("Executing action: " + actionType + " (value: " + actionValue + ", slot: " + itemDef.getSlot() + ") for player " + player.getName() + " in menu " + currentMenuContext.getMenuName());
