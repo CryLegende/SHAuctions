@@ -506,7 +506,7 @@ public class AuctionManager {
             return;
         }
         boolean given = fils.principal(() -> {
-            if (!Fils.present(player)) {
+            if (!Fils.present(player) || plugin.getServerAuctions().mustWait(itemStack)) {
                 return false;
             }
             // Lot d'une enchère du serveur : ses commandes, jamais l'objet affiché
@@ -527,8 +527,8 @@ public class AuctionManager {
             }
             return true;
         });
-        // Joueur parti avant de recevoir l'objet : l'invendu redevient récupérable. Si la purge des invendus récupérés
-        // (passage complet, autre fil) l'a effacé entre-temps, il est réécrit tel qu'il était.
+        // Joueur parti avant de recevoir l'objet, ou serveur qui s'arrête : l'invendu redevient récupérable. Si la purge des
+        // invendus récupérés (passage complet, autre fil) l'a effacé entre-temps, il est réécrit tel qu'il était.
         if (!given && !expiredItemDAO.markAsUnclaimed(expiredItemId)
             && !expiredItemDAO.addExpiredItem(expiredItem.getOriginalAuctionId(), expiredItem.getOwnerUuid(), expiredItem.getOwnerName(),
                 itemStack, expiredItem.getExpirationTimestamp(), expiredItem.getCancelReason())) {

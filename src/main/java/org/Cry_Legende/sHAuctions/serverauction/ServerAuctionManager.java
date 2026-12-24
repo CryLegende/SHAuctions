@@ -527,6 +527,14 @@ public final class ServerAuctionManager {
     }
 
     /**
+     * Vrai si ce lot doit attendre dans les invendus : pendant l'arrêt du serveur, les plugins que ses commandes appellent sont
+     * peut-être déjà arrêtés, et le lot payé serait perdu. Faux pour un objet ordinaire.
+     */
+    public boolean mustWait(ItemStack item) {
+        return !plugin.isEnabled() && lotOf(item) != null;
+    }
+
+    /**
      * Remet un lot : ses commandes sont lancées par la console pour ce joueur (connecté).
      *
      * @return faux si l'objet ne porte pas de lot (objet ordinaire)

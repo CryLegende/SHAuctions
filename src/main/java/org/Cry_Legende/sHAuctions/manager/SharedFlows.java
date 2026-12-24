@@ -297,7 +297,8 @@ public final class SharedFlows {
             }
             boolean sentToExpired = false;
             if (server) {
-                sentToExpired = !(buyer.getInventory().firstEmpty() != -1 && plugin.getServerAuctions().deliver(buyer, item, auctionId));
+                sentToExpired = plugin.getServerAuctions().mustWait(item)
+                    || !(buyer.getInventory().firstEmpty() != -1 && plugin.getServerAuctions().deliver(buyer, item, auctionId));
             } else {
                 am.giveOrDrop(buyer, item.clone());
             }
@@ -730,7 +731,7 @@ public final class SharedFlows {
             am.invalidateDialogs(id);
             boolean given = true;
             if (!settlement.winnerToExpired()) {
-                Player winner = local(winnerUuid);
+                Player winner = plugin.getServerAuctions().mustWait(item) ? null : local(winnerUuid);
                 if (winner != null) {
                     if (server) {
                         plugin.getServerAuctions().deliver(winner, item, id);
@@ -764,7 +765,7 @@ public final class SharedFlows {
                 winnerName, item.getAmount(), itemName, economy().formatCurrency(winningBid), row.getSellerName(), id));
             return given;
         });
-        // Gagnant parti entre la transaction et la livraison : l'objet va dans ses invendus
+        // Gagnant parti entre la transaction et la livraison, ou serveur qui s'arrête : l'objet va dans ses invendus
         if (!delivered) {
             toExpired(id, winnerUuid, winnerName, item);
         }
