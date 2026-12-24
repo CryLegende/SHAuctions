@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.Cry_Legende.sHAuctions.util.Fils;
@@ -57,6 +58,8 @@ public final class WantedManager {
     private final SHAuctions plugin;
     private final WantedStore store;
     private final Map<UUID, Long> lastCreate = new ConcurrentHashMap<>();
+    // Publications en cours : plusieurs demandes du même joueur dans le même tick ne passent pas ensemble la limite et le délai
+    private final Set<UUID> publishing = ConcurrentHashMap.newKeySet();
     private final Map<UUID, String> dialogTokens = new ConcurrentHashMap<>();
 
     public WantedManager(SHAuctions plugin) {
@@ -110,6 +113,7 @@ public final class WantedManager {
         return max;
     }
 
+    /** Texte du joueur sans code couleur : retirés jusqu'au dernier, « &&aa » en cache un autre. */
     static String sanitize(String raw) {
         String text = raw == null ? "" : raw;
         String before;
@@ -173,38 +177,51 @@ public final class WantedManager {
             return;
         }
         UUID uuid = player.getUniqueId();
+        if (!publishing.add(uuid)) {
+            send(player, "recherche_attendre", Map.of("secondes", "1"));
+            return;
+        }
         int limit = maxFor(player);
         boolean staff = isStaff(player);
         long cooldown = config().getLong("recherches.delai-secondes", 30);
         long hours = Math.max(1, config().getLong("recherches.duree-heures", 72));
+        plugin.getFils().flux(() -> {
+            try {
+                publish(player, uuid, text, limit, staff ? 0 : cooldown, hours, published);
+            } finally {
+                publishing.remove(uuid);
+            }
+        });
+    }
+
+    /** Suite de {@link #create}, hors du fil principal, une à la fois par joueur. */
+    private void publish(Player player, UUID uuid, String text, int limit, long cooldown, long hours, Runnable published) {
         Fils fils = plugin.getFils();
-        fils.flux(() -> {
-            long now = now();
-            if (store.countActive(uuid, now) >= limit) {
-                fils.principal(() -> send(player, "recherche_limite_atteinte", Map.of("max", String.valueOf(limit))));
+        long now = now();
+        if (store.countActive(uuid, now) >= limit) {
+            fils.principal(() -> send(player, "recherche_limite_atteinte", Map.of("max", String.valueOf(limit))));
+            return;
+        }
+        Long last = lastCreate.get(uuid);
+        if (last != null && now - last < cooldown) {
+            long wait = cooldown - (now - last);
+            fils.principal(() -> send(player, "recherche_attendre", Map.of("secondes", String.valueOf(wait))));
+            return;
+        }
+        long id = store.insert(uuid, player.getName(), text, now, now + hours * 3600L);
+        if (id >= 0) {
+            lastCreate.put(uuid, now);
+            plugin.getLogger().info("[Recherches] " + player.getName() + " a publié #" + id + " : " + text);
+        }
+        fils.principal(() -> {
+            if (id < 0) {
+                send(player, "recherche_erreur", Map.of());
                 return;
             }
-            Long last = lastCreate.get(uuid);
-            if (last != null && now - last < cooldown && !staff) {
-                long wait = cooldown - (now - last);
-                fils.principal(() -> send(player, "recherche_attendre", Map.of("secondes", String.valueOf(wait))));
-                return;
+            send(player, "recherche_publiee", Map.of("duree", TimeUtil.formatDuration(hours * 3600L)));
+            if (published != null && player.isOnline()) {
+                published.run();
             }
-            long id = store.insert(uuid, player.getName(), text, now, now + hours * 3600L);
-            if (id >= 0) {
-                lastCreate.put(uuid, now);
-                plugin.getLogger().info("[Recherches] " + player.getName() + " a publié #" + id + " : " + text);
-            }
-            fils.principal(() -> {
-                if (id < 0) {
-                    send(player, "recherche_erreur", Map.of());
-                    return;
-                }
-                send(player, "recherche_publiee", Map.of("duree", TimeUtil.formatDuration(hours * 3600L)));
-                if (published != null && player.isOnline()) {
-                    published.run();
-                }
-            });
         });
     }
 
