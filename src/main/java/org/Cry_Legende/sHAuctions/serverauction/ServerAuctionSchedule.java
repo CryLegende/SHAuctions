@@ -2,6 +2,7 @@ package org.Cry_Legende.sHAuctions.serverauction;
 
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionPlanner.Settings;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionPlanner.Slot;
+import org.Cry_Legende.socle.Ecriture;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -9,7 +10,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -292,11 +292,9 @@ public final class ServerAuctionSchedule {
         return value instanceof Number n ? n.longValue() : 0L;
     }
 
-    /** Écrit le planning (fichier temporaire puis renommage : jamais de fichier à moitié écrit). */
+    /** Écrit le planning, d'un seul coup : jamais de fichier à moitié écrit. */
     public void save(File file) throws IOException {
-        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-        Files.writeString(tmp.toPath(), toYaml(), StandardCharsets.UTF_8);
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Ecriture.ecrire(file.toPath(), toYaml());
     }
 
     /** Lit le planning ; un fichier absent donne un planning vide (refait au premier passage). */
