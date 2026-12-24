@@ -61,6 +61,10 @@
             <artifactId>socle</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.Cry_Legende</groupId>
+            <artifactId>socle-noms</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
         </dependency>

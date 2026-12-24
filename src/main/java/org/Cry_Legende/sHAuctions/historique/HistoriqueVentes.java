@@ -2,7 +2,7 @@ package org.Cry_Legende.sHAuctions.historique;
 
 import org.Cry_Legende.sHAuctions.database.dao.SoldItemDAO;
 import org.Cry_Legende.sHAuctions.model.SoldItem;
-import org.Cry_Legende.sHAuctions.recherche.RechercheFloue;
+import org.Cry_Legende.socle.noms.RechercheFloue;
 import org.bukkit.ChatColor;
 import org.bukkit.inventory.ItemStack;
 

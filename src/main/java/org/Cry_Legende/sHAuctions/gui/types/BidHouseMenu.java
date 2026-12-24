@@ -252,7 +252,7 @@ public class BidHouseMenu extends AbstractMenu {
         double minIncrement = plugin.getAuctionManager().minBidIncrement(auctionItem);
         double nextMin = auctionItem.hasBid() ? auctionItem.getHighestBid() + minIncrement : auctionItem.getStartingPrice();
         Map<String, String> ph = new java.util.HashMap<>();
-        ph.put("item_name", ItemUtil.getItemName(auctionItem.getItemStack()) != null ? ItemUtil.getItemName(auctionItem.getItemStack()) : ItemUtil.getMaterialNameFallback(auctionItem.getItemStack().getType()));
+        ph.put("item_name", plugin.getAuctionManager().getItemNameForMessage(auctionItem.getItemStack()));
         ph.put("min_bid", plugin.getEconomyProvider().formatCurrency(nextMin));
         plugin.getMessageManager().sendMessage(viewer, "bid_prompt", ph);
     }

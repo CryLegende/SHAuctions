@@ -99,6 +99,10 @@ public class AuctionManager {
             return messageManager.getMessage("objet-inconnu", false);
         }
         String name = ItemUtil.getItemName(item);
+        if (name == null || name.isEmpty()) {
+            ItemMeta meta = item.getItemMeta();
+            name = meta != null && meta.hasItemName() ? meta.getItemName() : plugin.nomDuJeu(item);
+        }
         return (name != null && !name.isEmpty()) ? name : ItemUtil.getMaterialNameFallback(item.getType());
     }
 

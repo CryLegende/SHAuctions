@@ -4,6 +4,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHAuctions.config.ConfigLoadException;
+import org.Cry_Legende.socle.noms.FichiersDuJeu;
+import org.Cry_Legende.socle.noms.NomsObjets;
+import org.Cry_Legende.socle.noms.RechercheFloue;
 import org.bukkit.Material;
 import org.bukkit.block.CreatureSpawner;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -19,10 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.Reader;
-import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReferenceArray;
@@ -91,16 +91,7 @@ public final class RechercheObjets {
     }
 
     private void mettre(RechercheFloue moteur) {
-        reglage = new Reglage(moteur, noms("noms.yml"), noms("noms-anglais.yml"), new AtomicReferenceArray<>(Material.values().length));
-    }
-
-    private NomsObjets noms(String fichier) {
-        try (Reader lecteur = Files.newBufferedReader(FichiersDuJeu.dossier(plugin).resolve(fichier), StandardCharsets.UTF_8)) {
-            return NomsObjets.charger(lecteur);
-        } catch (IOException | IllegalArgumentException e) {
-            plugin.getLogger().warning("assets/" + fichier + " illisible (" + e.getMessage() + ") : la recherche ne connaît que les identifiants.");
-            return NomsObjets.charger(new StringReader(""));
-        }
+        reglage = new Reglage(moteur, FichiersDuJeu.lire(plugin, FichiersDuJeu.FRANCAIS), FichiersDuJeu.lire(plugin, FichiersDuJeu.ANGLAIS), new AtomicReferenceArray<>(Material.values().length));
     }
 
     /**
@@ -109,28 +100,33 @@ public final class RechercheObjets {
      * @return vrai si les noms ont changé (les documents déjà faits sont à refaire)
      */
     public boolean mettreAJour() {
-        if (!FichiersDuJeu.aRefaire(plugin)) {
-            return false;
-        }
-        String version = FichiersDuJeu.versionDuServeur();
-        plugin.getLogger().info("Fichiers du jeu : passage à la version " + version + ", noms refaits en arrière-plan.");
-        try {
-            FichiersDuJeu.refaire(plugin);
-        } catch (IOException | InterruptedException | RuntimeException e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            plugin.getLogger().warning("Fichiers du jeu " + version + " non refaits (" + e.getMessage()
-                + ") : ceux d'avant restent, nouvel essai au prochain démarrage.");
+        if (!FichiersDuJeu.mettreAJour(plugin)) {
             return false;
         }
         mettre(reglage.moteur());
-        plugin.getLogger().info("Fichiers du jeu " + version + " en place.");
         return true;
     }
 
     public RechercheFloue moteur() {
         return reglage.moteur();
+    }
+
+    /** Le nom français d'un objet que personne n'a renommé, potion comprise ; null si les fichiers du jeu ne le connaissent pas. */
+    public String nomDuJeu(ItemStack objet) {
+        NomsObjets noms = reglage.francais();
+        String id = objet.getType().getKey().getKey();
+        if (objet.hasItemMeta() && objet.getItemMeta() instanceof PotionMeta potion && potion.getBasePotionType() != null) {
+            String nom = noms.potion(id, typeDePotion(potion));
+            if (nom != null) {
+                return nom;
+            }
+        }
+        return noms.objet(id);
+    }
+
+    /** « swiftness », que la potion soit normale, longue ou forte. */
+    private static String typeDePotion(PotionMeta potion) {
+        return potion.getBasePotionType().getKey().getKey().replaceFirst("^(strong|long)_", "");
     }
 
     /** Un nom de joueur, cherché après les noms d'objets. */
@@ -168,7 +164,7 @@ public final class RechercheObjets {
         }
         if (m instanceof PotionMeta potion && potion.getBasePotionType() != null) {
             String genre = type.getKey().getKey();
-            String effet = potion.getBasePotionType().getKey().getKey().replaceFirst("^(strong|long)_", "");
+            String effet = typeDePotion(potion);
             autres.add(effet);
             ajouter(autres, r.francais().potion(genre, effet));
             ajouter(autres, r.anglais().potion(genre, effet));

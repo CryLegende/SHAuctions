@@ -3,7 +3,7 @@ package org.Cry_Legende.sHAuctions.historique;
 import org.Cry_Legende.sHAuctions.database.SharedDatabase;
 import org.Cry_Legende.sHAuctions.database.impl.MariaSoldItemDAO;
 import org.Cry_Legende.sHAuctions.model.SoldItem;
-import org.Cry_Legende.sHAuctions.recherche.RechercheFloue;
+import org.Cry_Legende.socle.noms.RechercheFloue;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

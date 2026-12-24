@@ -40,6 +40,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -359,6 +360,11 @@ public class SHAuctions extends JavaPlugin {
 
     public EconomyProvider getEconomyProvider() {
         return economyProvider;
+    }
+
+    /** Le nom que le jeu donne à cet objet en français, ou null. */
+    public String nomDuJeu(ItemStack objet) {
+        return rechercheObjets == null ? null : rechercheObjets.nomDuJeu(objet);
     }
 
     public AuctionManager getAuctionManager() {
