@@ -110,7 +110,8 @@ public final class MemeObjet {
     /** Lit objets.yml sans rien changer aux règles en place. */
     public Regles lire() throws ConfigLoadException {
         try {
-            FichierConfig.charger(plugin, FICHIER);
+            // les familles sont au serveur : celles du jar n'y sont pas ajoutées, et une famille à lui n'est pas une option inconnue
+            FichierConfig.charger(plugin, FICHIER, "familles");
             try (Reader lecteur = Files.newBufferedReader(new File(plugin.getDataFolder(), FICHIER).toPath(), StandardCharsets.UTF_8)) {
                 return lire(lecteur);
             }

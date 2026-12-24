@@ -53,10 +53,11 @@
 #   shauctions.sell             Mettre des items en vente.               [true]
 #   shauctions.buy              Acheter des items.                       [true]
 #   shauctions.bid              Mettre aux enchères et miser.            [true]
-#   shauctions.menu.bids        Bouton/page Enchères.                    [true]
-#   shauctions.menu.ownsales    Bouton "Vos objets en vente".           [true]
-#   shauctions.menu.expired     Bouton "Vos invendus".                  [true]
-#   shauctions.menu.history     Bouton "Historique des ventes".         [true]
+#   shauctions.menu.bids        /hdv encheres, et le bouton Enchères.    [true]
+#   shauctions.menu.ownsales    Bouton « Vos objets en vente ».          [true]
+#   shauctions.menu.expired     Bouton « Vos invendus ».                 [true]
+#   shauctions.menu.history     Bouton « Historique des ventes ».        [true]
+#                               Ces permissions ne ferment un bouton que si son requires_permission vaut true (menus/).
 #   shauctions.history.self     Voir son propre historique.             [true]
 #   shauctions.history.global   Voir l'historique global.               [op]
 #   shauctions.expired.claim    Réclamer ses items expirés.             [true]
@@ -74,9 +75,9 @@
 #
 #   Limites NUMÉRIQUES (la valeur la plus élevée l'emporte ; sinon la valeur
 #   par défaut de config.yml est utilisée) :
-#   shauctions.limit.<N>        Nb max de VENTES directes simultanées (N = 1..200).
+#   shauctions.limit.<N>        Nb max de VENTES directes simultanées.
 #   shauctions.limit.unlimited  (ou shauctions.limit.*)  Ventes illimitées.
-#   shauctions.bidlimit.<N>     Nb max d'ENCHÈRES simultanées (N = 1..200).
+#   shauctions.bidlimit.<N>     Nb max d'ENCHÈRES simultanées.
 #                               INDÉPENDANT des ventes directes. Ex : un joueur
 #                               avec shauctions.limit.3 (3 ventes) et aucune perm
 #                               bidlimit garde le défaut d'enchères ci-dessous (1).
@@ -89,15 +90,9 @@
 #     %shauctions_absence%      Ventes faites pendant l'absence du joueur, en une ligne courte (messages.yml,
 #                               offline_sale_line et offline_sales_line). Vide s'il n'y en a pas. Lues à sa
 #                               connexion, gardées jusqu'à son départ.
-#   Les autres "placeholders" sont internes :
-#     - Menus (fichiers menus/*.yml) : format accolades, ex. {ItemName}, {Price},
-#       {StartingPrice}, {CurrentBid}, {HighestBidder}, {NextMinBid},
-#       {RemainingTime}, {OwnerName}, {CurrencySymbol}, {currentPage}, {totalPages}.
-#     - Messages (messages.yml) : format pourcent, ex. %item_name%, %price%,
-#       %amount%, %player%, %seller%, %buyer%, %limit%, %min_bid%, %reason%.
+#   Les autres valeurs sont propres au plugin : entre accolades dans les menus ({ItemName}, {Price}… expliquées en tête de
+#   menus/main_auction_house.yml), entre pourcents dans messages.yml (%item_name%, %price%…).
 # ============================================================================
-
-# Configuration principale de SHAuctions
 
 # Base de l'HDV : MariaDB (tables shauctions_*, créées au premier démarrage). Annonces en cours gardées en mémoire, rien
 # n'est lu ni écrit en base depuis le fil principal. Si la base est injoignable au démarrage, l'HDV reste fermé. Demande un
@@ -111,61 +106,48 @@ base-de-donnees:
 
 # Économie (via Vault)
 economy:
-  # Si true, le plugin tentera de se connecter à une économie via Vault.
-  # Si false, certaines fonctionnalités (achat/vente) pourraient être désactivées ou fonctionner différemment.
+  # false : ni achat ni mise possible (les joueurs sont prévenus). Demande un redémarrage.
   use_vault: true
-  # Nom de la monnaie (utilisé dans les messages, etc.)
-  currency_symbol: $ # Vous pouvez utiliser des codes couleurs comme "&2$"
-  currency_name_singular: Pièce
-  currency_name_plural: Pièces
-  # Seuil (montant) à partir duquel les messages (chat) ajoutent une forme abrégée entre parenthèses.
-  # Ex: "1 000 000 000 SHC (1 Md)". Voir aussi formatting.abbreviate_* pour les menus.
+  # Monnaie écrite dans les menus et les fenêtres (codes couleur acceptés). Dans le chat, c'est l'économie qui écrit la sienne.
+  currency_symbol: $
+  # Montant à partir duquel l'annonce d'une enchère ajoute une forme abrégée entre parenthèses, « 1 000 000 000 (1 Md) ».
+  # Pour les menus : formatting.abbreviate_threshold.
   detailed_format_threshold: 1000000
 
-# Limites des enchères
+# Ventes directes (/hdv sell). Les durées minimale et maximale valent aussi pour les enchères.
 auction_limits:
-  # Prix minimum pour mettre un item en vente
+  # Prix le plus bas et le plus haut d'une vente (maximum 0 : illimité)
   min_price: 100.0
-  # Prix maximum pour mettre un item en vente (0 pour illimité)
   max_price: 1000000
-  # Durée par défaut d'une enchère en secondes (ex: 86400 = 24 heures)
+  # Durée d'une vente quand le joueur n'en donne pas, en secondes (86400 = 24 heures)
   default_duration_seconds: 86400
-  # Durée minimale d'une enchère en secondes
-  min_duration_seconds: 60 # 1 minute
-  # Durée maximale d'une enchère en secondes
-  max_duration_seconds: 259200 # 3 jours
-  # Nombre maximum d'items qu'un joueur peut avoir en vente en même temps.
-  # Les permissions "shauctions.limit.X" outrepasse cette valeur.
-  # Si un joueur n'a aucune permission "shauctions.limit.X", cette valeur est utilisée.
+  # Durée minimale et maximale d'une annonce, en secondes (60 = 1 minute, 259200 = 3 jours)
+  min_duration_seconds: 60
+  max_duration_seconds: 259200
+  # Ventes en même temps pour un joueur sans permission shauctions.limit.<N>
   default_max_listings_per_player: 1
-  # Nombre maximum total d'items dans l'HDV global. (0 pour illimité)
+  # Ventes directes en même temps dans tout l'HDV (0 : illimité)
   max_global_listings: 2000
 
-# Enchères (type BID) — page "Enchères" du menu
+# Enchères des joueurs (/hdv bid)
 bids:
-  # Prix de départ minimum d'une enchère (défaut : auction_limits.min_price si absent)
+  # Prix de départ le plus bas et le plus haut d'une enchère (maximum 0 : illimité)
   min_starting_price: 100.0
-  # Prix de départ maximum d'une enchère, 0 pour illimité (défaut : auction_limits.max_price si absent)
   max_starting_price: 1000000
-  # Incrément minimal entre deux mises successives
+  # Écart minimal entre deux mises
   min_bid_increment: 10.0
-  # Durée par défaut d'une enchère en secondes (utilisée si aucune durée n'est précisée dans /hdv bid)
+  # Durée d'une enchère quand le joueur n'en donne pas, en secondes
   default_duration_seconds: 86400
-  # Nombre maximum d'enchères (type BID) qu'un joueur peut avoir simultanément.
-  # Limite SÉPARÉE des ventes directes. Les permissions "shauctions.bidlimit.X" outrepassent cette valeur.
-  # Ex: un joueur avec 3 ventes directes (shauctions.limit.3) peut avoir en plus 1 enchère par défaut.
+  # Enchères en même temps pour un joueur sans permission shauctions.bidlimit.<N>, en plus de ses ventes directes
   default_max_bid_listings_per_player: 1
-  # Protection anti-snipe : une offre placée dans les X dernières secondes repousse la fin de l'enchère.
-  # Empêche de "voler" une enchère à la toute dernière seconde.
-  # Mettre anti_snipe_seconds à 0 pour désactiver.
+  # Une mise dans les dernières secondes repousse la fin : elle est alors à anti_snipe_extension_seconds de cette mise, pour
+  # laisser aux autres le temps de répondre. 0 : jamais.
   anti_snipe_seconds: 30
-  # De combien de secondes l'enchère est prolongée quand l'anti-snipe se déclenche.
   anti_snipe_extension_seconds: 30
   # Délai pour cliquer [Annoncer] ou [Ignorer] après une mise aux enchères, en secondes
   announce_timeout_seconds: 120
-  # Texte affiché dans le lore quand aucune mise n'a encore été placée
+  # Écrit à la place de la mise et du meilleur enchérisseur tant que personne n'a misé
   no_bid_placeholder: Aucune offre
-  # Texte affiché quand il n'y a pas encore de meilleur enchérisseur
   no_bidder_placeholder: —
 
 # Fenêtre de mise en vente : /hdv sell sans prix, ou le bouton « Vendre l'objet en main » de /hdv. Elle montre le prix le plus
@@ -343,96 +325,82 @@ ventes-serveur:
       commandes:
         - "minecraft:give %player% wither_skeleton_skull 1"
 
-# Items interdits (blacklist)
-# Les joueurs ne pourront pas vendre ces items. Utilisez les noms de matériaux Bukkit.
-# Exemple : BEDROCK, COMMAND_BLOCK
+# Objets que les joueurs ne peuvent ni vendre ni mettre aux enchères (identifiants du jeu)
 item_blacklist:
-- COMMAND_BLOCK
-- COMMAND_BLOCK_MINECART
-- CHAIN_COMMAND_BLOCK
-- REPEATING_COMMAND_BLOCK
-- STRUCTURE_BLOCK
-- STRUCTURE_VOID
-- JIGSAW
-- BARRIER
-- LIGHT
-# - "SPAWNER" # Souvent blacklisté
+  - COMMAND_BLOCK
+  - COMMAND_BLOCK_MINECART
+  - CHAIN_COMMAND_BLOCK
+  - REPEATING_COMMAND_BLOCK
+  - STRUCTURE_BLOCK
+  - STRUCTURE_VOID
+  - JIGSAW
+  - BARRIER
+  - LIGHT
 
-# Options pour les items expirés
+# Invendus : objets d'annonces finies sans acheteur, retirées, ou gagnées par un joueur qui ne pouvait pas les recevoir
 expired_items:
-  # Combien de temps les items expirés sont conservés avant d'être supprimés définitivement (en secondes).
-  # 0 pour une suppression immédiate après expiration (non recommandé si les joueurs doivent pouvoir les récupérer).
-  # -1 pour une conservation illimitée (peut remplir la base de données).
-  # Ex: 2592000 = 30 jours
-  cleanup_after_seconds: 2592000 # 30 jours
-  # Notifier le joueur à la connexion s'il a des items expirés à récupérer.
+  # Effacement des invendus, en secondes après leur fin (2592000 = 30 jours). Ceux que les joueurs ont récupérés partent dans
+  # tous les cas ; un objet gagné aux enchères ou retiré par le staff n'est jamais effacé avant d'être récupéré.
+  # 0 : seulement ceux qui ont été récupérés. -1 : rien n'est jamais effacé.
+  cleanup_after_seconds: 2592000
+  # Prévient le joueur à sa connexion s'il a des invendus à récupérer
   notify_on_join: true
-  # Délai après la connexion, en ticks.
+  # Délai du message après la connexion, en ticks (20 ticks = 1 seconde)
   notification_delay_ticks_on_join: 60
 
+# Ventes faites pendant l'absence du vendeur
 offline_sales:
-  # Récapitulatif à la connexion des ventes faites pendant l'absence du vendeur (message du chat et placeholder).
+  # Les lire à sa connexion, pour le message ci-dessous et pour %shauctions_absence%
   notify_on_join: true
-  # Délai du message après la connexion, en ticks.
+  # Délai du message après la connexion, en ticks (20 ticks = 1 seconde)
   notification_delay_ticks_on_join: 80
-
 absence:
-  # true : le récapitulatif des ventes faites pendant l'absence du vendeur s'écrit dans le chat à sa connexion.
-  # false : plus rien dans le chat, il se lit seulement par le placeholder %shauctions_absence%.
+  # true : elles s'écrivent dans le chat à sa connexion. false : elles se lisent seulement par %shauctions_absence%.
   message: true
 
-# Formatage de la date et de l'heure
-# Utilisez les motifs SimpleDateFormat (https://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html)
-date_format: dd/MM/yyyy HH:mm:ss # Pour l'expiration, l'historique etc.
-time_remaining_format: # Suffixes du temps restant
+# Écriture des dates (invendus, historique) : dd jour, MM mois, yyyy année, HH heure, mm minutes, ss secondes
+date_format: dd/MM/yyyy HH:mm:ss
+# Lettres du temps restant : « 2j 3h 15m 30s », « 1h 5m »
+time_remaining_format:
   days: j
   hours: h
   minutes: m
   seconds: s
-# Exemple de sortie : "2j 3h 15m 30s" ou "1h 5m"
 
+# Ordre d'affichage : DESC, le plus récent d'abord ; ASC, le plus ancien d'abord
 display_options:
-  # Tri des items dans l'hôtel des ventes principal, historique, etc.
-  # Valeurs possibles:
-  #   DESC (Descendant): Plus récent/cher en premier (par défaut pour les dates)
-  #   ASC (Ascendant): Plus ancien/moins cher en premier
-  auction_house_sort_order: DESC # Tri par list_timestamp
-  sales_history_sort_order: DESC # Tri par sold_timestamp
-  expired_items_sort_order: ASC # Tri par expiration_timestamp (pour voir les plus anciens à récupérer en premier)
-  own_sales_sort_order: DESC # Tri par list_timestamp
+  # Pages Ventes et Enchères (les joueurs peuvent aussi trier les ventes par prix)
+  auction_house_sort_order: DESC
+  sales_history_sort_order: DESC
+  expired_items_sort_order: ASC
+  own_sales_sort_order: DESC
 
 formatting:
-  # Format pour afficher les prix. Utilise java.text.DecimalFormat.
-  # Voir: https://docs.oracle.com/javase/8/docs/api/java/text/DecimalFormat.html
-  # Dans ce modèle, la virgule sépare les milliers et le point les décimales ; à l'écran, c'est une espace et une virgule :
-  # "#,##0.00" -> 1 234,56 ou 0,50
+  # Écriture des prix dans les menus : la virgule sépare les milliers et le point les décimales ; à l'écran, ce sont une espace
+  # et une virgule. "#,##0.00" donne 1 234,56, "###,###,###" donne 1 235.
   price_format: '###,###,###'
-  # Pour les gros prix, ajouter une forme abrégée entre parenthèses dans les menus.
-  # Ex: "1 000 000 000 (1 Md)". k = millier, M = million, Md = milliard.
+  # Forme abrégée ajoutée aux gros prix des menus, « 1 000 000 000 (1 Md) » : k millier, M million, Md milliard
   abbreviate_large_prices: true
-  # Seuil (montant) à partir duquel la forme abrégée est ajoutée.
+  # Montant à partir duquel elle est ajoutée
   abbreviate_threshold: 1000000
 
 # Tâches planifiées
 tasks:
   # La fin des annonces est surveillée chaque seconde (en mémoire) et réglée dès qu'elle tombe ; un passage complet, avec
   # la purge des vieux invendus et la relecture des annonces en mémoire, a lieu au moins à cet intervalle, en secondes.
-  expiration_check_interval_seconds: 300 # 5 minutes
+  expiration_check_interval_seconds: 300
 
 # Options diverses
 misc:
-  # Permettre d'annuler ses propres ventes
+  # Les joueurs peuvent retirer leurs propres annonces
   allow_self_cancel: true
-  # Permettre aux admins (permission shauctions.cancel.others) d'annuler les ventes des autres
+  # Le staff (shauctions.cancel.others) peut retirer les annonces des autres
   allow_admin_cancel: true
-  # Logguer les transactions (achats) dans la console
+  # Une ligne dans la console pour chaque achat et chaque mise
   log_transactions: true
-  # Détail de chaque passage de la tâche des échéances dans la console
-  log_debug: false
   # Délai pour taper une mise ou la raison d'une annulation dans le chat, en secondes
   chat_input_timeout_seconds: 60
   # Sons, au format NOM_DU_SON;volume;hauteur (NOM_DU_SON seul = volume et hauteur à 1). Vide ou none : aucun son.
-  # Voir: https://hub.spigotmc.org/javadocs/bukkit/org/bukkit/Sound.html
   # Achat réussi (l'acheteur)
   sound_on_purchase: "ENTITY_EXPERIENCE_ORB_PICKUP;0.35;1.2"
   # Mise en vente, mise placée, objet vendu ou enchère remportée par un acheteur (le vendeur ou l'enchérisseur)
@@ -472,8 +440,6 @@ misc:
     - invalid_duration
     - invalid_duration_format
     - item_blacklisted
-    - enchantment_blacklisted
-    - must_hold_item
     - no_item_in_hand
     - bid_auction_ended
     - already_highest_bidder
@@ -528,6 +494,7 @@ recherches:
   duree-heures: 72
   # Délai minimal entre deux publications, en secondes (le staff n'y est pas soumis)
   delai-secondes: 30
+  # Longueur du texte, en caractères
   longueur-min: 3
   longueur-max: 80
   # Commande suggérée par le bouton « Lui écrire » (%auteur% = auteur de la recherche)

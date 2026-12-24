@@ -51,8 +51,6 @@ auction_cancelled_self: '&7&l« &e&lSH &8&l» &7Votre vente de &e%item_name% &7a
 auction_cancelled_admin: '&7&l« &c&lSH &8&l» &7Votre vente de &c%item_name% &7a été
   &cannulée par un membre du staff&7. Raison : &c%reason%&7. (Ce n''est pas une expiration
   : inutile de relister sans corriger le problème.)'
-item_returned_to_inventory: '&7&l« &a&lSH &8&l» &7L''item &a%item_name% &7vous a été
-  retourné dans votre inventaire.'
 item_sent_to_expired: '&7&l« &e&lSH &8&l» &7Votre item dans l''HDV &e%item_name% &7a
   expiré et a été déplacé vers vos invendus.'
 cannot_buy_own_item: '&7&l« &e&lSH &8&l» &7Vous ne pouvez pas acheter votre propre
@@ -60,7 +58,7 @@ cannot_buy_own_item: '&7&l« &e&lSH &8&l» &7Vous ne pouvez pas acheter votre pr
 item_not_found_or_expired: '&7&l« &e&lSH &8&l» &7L''item demandé n''est plus disponible
   ou n''existe pas.'
 auction_limit_reached: '&7&l« &c&lSH &8&l» &7Vous avez atteint votre limite de &c%limit%
-  &7items en vente.' # Conforme à votre exemple
+  &7items en vente.'
 global_auction_limit_reached: '&7&l« &c&lSH &8&l» &7L''hôtel des ventes est plein.
   &cRéessayez plus tard&7.'
 invalid_price: '&7&l« &c&lSH &8&l» &7Le prix spécifié n''est pas valide. (Min: &c%min_price%&7,
@@ -71,10 +69,6 @@ invalid_duration_format: '&7&l« &c&lSH &8&l» &7Durée invalide. Format : &cXjX
   &7(ex: &c1h30m&7) ou un nombre d''heures (ex: &c12&7).'
 item_blacklisted: '&7&l« &c&lSH &8&l» &7Cet item (&c%item_name%&7) ne peut pas être
   vendu à l''hôtel des ventes.'
-enchantment_blacklisted: '&7&l« &c&lSH &8&l» &7Un ou plusieurs enchantements sur cet
-  item sont interdits à la vente.'
-must_hold_item: '&7&l« &c&lSH &8&l» &7Vous devez tenir l''item que vous souhaitez
-  vendre dans votre main.'
 no_item_in_hand: '&7&l« &c&lSH &8&l» &7Vous ne tenez aucun item dans votre main.'
 sell_usage: '&7&l« &b&lSH &8&l» &7Usage: &b/hdv sell <prix> [durée] &7(ex: &b1h30m
   &7ou &b12 &7= 12h)'
@@ -85,12 +79,7 @@ vente_objet_change: '&7&l« &c&lSH &8&l» &7L''objet dans votre main a &cchangé
 # La même fenêtre pour un client sans dialogue : cette ligne dans le chat, les prix, puis sell_usage
 vente_prix_titre: '&7&l« &b&lSH &8&l» &7Prix de &b%objet% &7à l''hôtel des ventes :'
 
-# Messages pour les GUIs (les titres de GUI ne prennent généralement pas le préfixe chat)
-gui_title_main: '&1&lHôtel des Ventes &8(&7Page %page%/%total_pages%&8)'
-gui_title_confirm_purchase: '&1&lConfirmer l''achat'
-gui_title_expired_items: '&1&lMes Items Expirés'
-gui_title_own_sales: '&1&lMes Ventes en Cours'
-gui_title_sales_history: '&1&lHistorique des Ventes'
+# Menus (leurs titres sont dans menus/)
 # Bouton de page grisé quand il n'y a pas de page avant ou après
 gui_first_page: '&7Vous êtes à la première page.'
 gui_last_page: '&7Vous êtes à la dernière page.'
@@ -163,7 +152,7 @@ history_switch_global_lore:
   - '&7Cliquez pour afficher toutes'
   - '&7les transactions du serveur.'
 
-# Messages pour les items expirés
+# Invendus
 expired_notification_on_join: '&7&l« &e&lSH &8&l» &7Vous avez &e%count% &7item(s)
   expiré(s) à récupérer. Utilisez &b/hdv expired&7.'
 offline_sale_single: '&7&l« &a&lSH &8&l» &7Pendant votre absence, votre item &a%item_name% &7a été vendu pour &a%price% SHC&7.'
@@ -171,21 +160,17 @@ offline_sales_recap: '&7&l« &a&lSH &8&l» &7Pendant votre absence, &a%count% &7
 # Le même récapitulatif en une ligne courte, sans préfixe : placeholder %shauctions_absence% (une vente, plusieurs ventes)
 offline_sale_line: '&f%item_name% &7vendu à l''HDV &8• &a+%price% SHCoins'
 offline_sales_line: '&e%count% &7objets vendus à l''HDV &8• &a+%price% SHCoins'
-no_expired_items: '&7&l« &e&lSH &8&l» &7Vous n''avez aucun item expiré à récupérer.'
 expired_item_claimed: '&7&l« &a&lSH &8&l» &7Vous avez récupéré &a%item_name%&7.'
-expired_items_cleaned_up: '&7&l« &e&lSH &8&l» &e%count% &7items expirés anciens ont
-  été supprimés de la base de données.'
 
 # Admin
 admin_item_cancelled: '&7&l« &a&lSH &8&l» &7Vente de &a%item_name% &7pour &a%seller%
   &7annulée. Raison : &a%reason%&7.'
-admin_force_expire_all: '&7&l« &a&lSH &8&l» &7Forcé l''expiration de tous les items.'
 
 # Avertissement anti-promotion (envoyé après chaque mise en vente / enchère)
 listing_promo_warning: '&7&l« &c&lSH &8&l» &7Rappel : l''utilisation de l''hôtel des
   ventes à des fins de &cpublicité ou de promotion &7est &cinterdite&7.'
 
-# ==== Enchères (BID) ====
+# Enchères
 bid_usage: '&7&l« &b&lSH &8&l» &7Usage: &b/hdv bid <prix de départ> [durée] &7(ex:
   &b1h30m &7ou &b12 &7= 12h)'
 bid_listed_successfully: '&7&l« &a&lSH &8&l» &7Votre item &a%item_name% &7a été mis
@@ -230,7 +215,7 @@ suivi_fin_survol: '&7Cliquez pour miser'
 suivi_fin_en_tete: "&7&l« &a&lSH &8&l» &7L'enchère que vous suivez finit dans &a%temps%&7.\n &8• &f%item_name% &8• &avous êtes en tête"
 suivi_fin_en_tete_survol: '&7Cliquez pour voir l''enchère'
 
-# Annonce d''enchère (proposée après la mise en enchère, via boutons cliquables)
+# Annonce d'une enchère, proposée après sa mise en ligne par deux boutons
 announce_prompt: '&7&l« &e&lSH &8&l» &7Souhaitez-vous annoncer votre enchère à tout
   le serveur ?'
 announce_yes_button: '&a&l[Annoncer]'
@@ -244,7 +229,7 @@ announce_declined: '&7&l« &e&lSH &8&l» &7Annonce ignorée.'
 announce_expired: '&7&l« &e&lSH &8&l» &7La proposition d''annonce a expiré ou n''est
   plus valide.'
 
-# Saisie chat (enchère / raison d''annulation)
+# Saisie dans le chat : mise, ou raison d'une annulation
 bid_prompt: '&7&l« &e&lSH &8&l» &7Saisissez votre mise dans le chat pour &e%item_name%
   &7(minimum &e%min_bid%&7). Tapez &cannuler &7pour annuler.'
 bid_invalid_amount: '&7&l« &c&lSH &8&l» &7Montant invalide. Saisissez un nombre, ou
@@ -342,13 +327,6 @@ dialogues:
     montant-invalide: '&cMontant invalide : saisissez un nombre positif (ex : 2500).'
     raison-vide: '&cLa raison ne peut pas être vide.'
     raison-invalide: '&cRaison invalide : %max% caractères maximum, sans caractère spécial.'
-
-# Titres (utilisés avec player.sendTitle - généralement pas de préfixe chat, couleurs vives et concises)
-titles:
-  purchase_success_title: '&aAchat Réussi!'
-  purchase_success_subtitle: '&7Vous avez acheté &a%item_name%' # Info importante en couleur de succès
-  sell_success_title: '&aItem en Vente!'
-  sell_success_subtitle: '&7Votre &a%item_name% &7est maintenant listé.' # Info importante en couleur de succès
 
 # --- Recherches (/hdv recherche) ---
 # %min% %max% longueurs, %secondes% délai restant, %duree% durée de vie, %auteur% %texte% dans le contact
