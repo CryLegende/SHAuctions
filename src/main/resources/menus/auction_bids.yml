@@ -1,10 +1,10 @@
-# Configuration du menu des Enchères (type BID)
-# Nom du fichier (sans .yml) devient le nom du menu : "auction_bids"
+# Page des enchères (bouton « Enchères » de /hdv, ou /hdv encheres). Les boutons s'écrivent comme dans main_auction_house.yml, où
+# ils sont expliqués.
 
 title: "&lEnchères &r| Hôtel des ventes ({currentPage}/{totalPages})"
 size: 54
 
-# Slots remplis dynamiquement par les enchères actives.
+# Cases où s'affichent les enchères en cours, dans l'ordre : leur nombre fait une page
 auction_item_slots:
   - 10
   - 11
@@ -28,8 +28,8 @@ auction_item_slots:
   - 33
   - 34
 
-# Format des items d'enchère. Placeholders spécifiques BID :
-# {StartingPrice}, {CurrentBid}, {HighestBidder}, {NextMinBid}, {Price} (= mise actuelle ou prix de départ)
+# Nom et lignes de chaque enchère. Valeurs de main_auction_house.yml, plus {StartingPrice}, {CurrentBid}, {HighestBidder},
+# {NextMinBid} (mise minimale) et {Price} (mise actuelle, ou prix de départ sans mise).
 auction_item_format:
   name: "{ItemName}"
   lore:
@@ -44,23 +44,55 @@ auction_item_format:
     - "&fSe termine dans : &x&F&F&E&2&5&9{RemainingTime}"
     - ""
     - "&7&o(( &e&oCliquez pour enchérir &7&o))"
-    # Suivre l'enchère d'un clic droit : lignes suivi_lore_* de messages.yml
+    # {suivi} : suivre l'enchère d'un clic droit, lignes suivi_lore_* de messages.yml
     - "{suivi}"
-    # Ligne staff : {staff} retiré et masquée aux joueurs sans permission d'annulation.
+    # {staff} : ligne montrée seulement à ceux qui ont shauctions.cancel.others
     - "{staff}&c&o(( Clic droit : annuler cette enchère ))"
 
-# Items fixes dans le GUI
 items:
-  '0': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '1': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '7': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '8': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  # Vitres
+  '0':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '1':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '7':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '8':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '9':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '17':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '47':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '51':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
 
-  # Bouton d'informations
+  # Explications
   '4':
     material: BOOK
     name: "&6&lEnchères"
@@ -76,7 +108,7 @@ items:
     action:
       type: INFO
 
-  # Bouton "Vos objets en vente" (ventes + enchères)
+  # Bouton « Vos objets en vente » (ventes et enchères)
   '45':
     material: DIAMOND
     name: "&bVos Objets en Vente"
@@ -89,7 +121,7 @@ items:
     requires_permission: false
     permission_node: "shauctions.menu.ownsales"
 
-  # Bouton "Vos invendus"
+  # Bouton « Vos invendus »
   '46':
     material: POISONOUS_POTATO
     name: "&2Vos Invendus"
@@ -101,7 +133,7 @@ items:
     requires_permission: false
     permission_node: "shauctions.menu.expired"
 
-  # Bouton Page Précédente
+  # Page précédente
   '48':
     material: ARROW
     name: "&fPage Précédente"
@@ -110,7 +142,7 @@ items:
     action:
       type: PREVIOUS_PAGE
 
-  # Bouton Retour aux Ventes classiques
+  # Retour aux ventes
   '49':
     material: PAPER
     name: "&c⤾ Retour aux Ventes &7(clic)"
@@ -120,7 +152,7 @@ items:
       type: OPEN_MENU
       value: "main_auction_house"
 
-  # Bouton Page Suivante
+  # Page suivante
   '50':
     material: ARROW
     name: "&fPage Suivante"
@@ -129,7 +161,7 @@ items:
     action:
       type: NEXT_PAGE
 
-  # Bouton "Historique des ventes" (ventes + enchères remportées)
+  # Bouton « Historique des ventes » (ventes et enchères remportées)
   '53':
     material: BELL
     name: "&x&F&F&A&7&5&1Historique des Ventes"
@@ -140,6 +172,3 @@ items:
       value: "sales_history"
     requires_permission: false
     permission_node: "shauctions.menu.history"
-
-options:
-  paginated_auction_items: true

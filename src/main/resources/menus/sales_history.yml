@@ -1,8 +1,10 @@
-# Configuration du menu de l'historique des ventes
+# Historique des ventes et des enchères remportées (/hdv history). {HistoryScope} : le joueur, « Global » ou la recherche en cours.
+# Les boutons s'écrivent comme dans main_auction_house.yml, où ils sont expliqués.
 
 title: "&8&lHDV &8| Historique: {HistoryScope} ({currentPage}/{totalPages})"
 size: 54
 
+# Cases où s'affichent les ventes, dans l'ordre : leur nombre fait une page
 auction_item_slots:
   - 10
   - 11
@@ -26,7 +28,9 @@ auction_item_slots:
   - 33
   - 34
 
-auction_item_format: # Nom générique pour la structure du format d'item
+# Nom et lignes de chaque vente. Valeurs : {ItemName}, {ItemLore}, {SaleType}, {SellerName}, {BuyerName}, {Price},
+# {CurrencySymbol}, {SoldTimestamp} (date).
+auction_item_format:
   name: "{ItemName}"
   lore:
     - "{ItemLore}"
@@ -42,7 +46,8 @@ items:
   '48':
     material: ARROW
     name: "Page Précédente"
-    action: { type: PREVIOUS_PAGE }
+    action:
+      type: PREVIOUS_PAGE
 
   '49':
     material: PAPER
@@ -54,9 +59,11 @@ items:
   '50':
     material: ARROW
     name: "Page Suivante"
-    action: { type: NEXT_PAGE }
+    action:
+      type: NEXT_PAGE
 
-  # Bouton pour basculer entre l'historique personnel et global
+  # Passer de son historique à celui du serveur (shauctions.history.global ; caché sans cette permission). Son nom et sa
+  # description, selon la vue, sont dans messages.yml (history_switch_*).
   '45':
     material: COMPARATOR
     name: "&6Changer la Vue"
@@ -66,27 +73,67 @@ items:
     action:
       type: SWITCH_HISTORY_SCOPE
 
-  # Item spécial si aucun historique
+  # Montré au milieu quand il n'y a aucune vente
   '-3':
     material: PAPER
     name: "&cAucun historique trouvé"
-    action: { type: INFO }
+    action:
+      type: INFO
 
-  # Fillers...
-  '0': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '1': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '7': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '8': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  # Slot 45 est maintenant utilisé
+  # Vitres
+  '0':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '1':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '7':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '8':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '9':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '17':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
   # Bouton de recherche : son nom et sa description sont dans messages.yml (historique_recherche_*)
   '46':
     material: SPYGLASS
     name: "&eRechercher"
     action:
       type: SEARCH_HISTORY
-  '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '52': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '53': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  '47':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '51':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '52':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '53':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER

@@ -1,16 +1,15 @@
-# Configuration du menu de confirmation d'achat
+# Confirmation d'un achat (clic sur un objet de /hdv). Le titre et chaque bouton acceptent {ItemName}, {Price},
+# {CurrencySymbol}, {OwnerName} et {RemainingTime}. Trois actions n'existent qu'ici : DISPLAY_ITEM_TO_PURCHASE montre l'objet,
+# CONFIRM_PURCHASE_ACTION l'achète, CANCEL_PURCHASE_ACTION revient à l'hôtel des ventes. Les autres boutons s'écrivent comme dans
+# main_auction_house.yml, où ils sont expliqués.
 
-title: "&8&lHDV &8| Confirmer l'achat" # Peut utiliser {ItemName}, {Price} etc. si AbstractMenu les remplace dans le titre
-size: 27 # Ou 36, selon le design
-
-# Pas de 'auction_item_slots' ou 'auction_item_format' ici, ce n'est pas un menu d'enchères.
+title: "&8&lHDV &8| Confirmer l'achat"
+size: 27
 
 items:
-  # Item à acheter (juste pour l'affichage)
-  '13': # Au centre d'un inventaire de 27 slots
-    # Le matériau sera ignoré si action.type est DISPLAY_ITEM_TO_PURCHASE, l'item réel sera montré.
-    # Mais on peut définir un nom/lore par défaut ici qui sera remplacé.
-    material: PAPER # Placeholder, sera remplacé par l'item réel
+  # L'objet à acheter : le vrai objet est montré à la place du matériau, {ItemLore} donne ses propres lignes
+  '13':
+    material: PAPER
     name: "{ItemName}"
     lore:
       - "{ItemLore}"
@@ -20,11 +19,11 @@ items:
       - "&fExpire dans : &e{RemainingTime}"
       - "&f&m                                       &r"
     action:
-      type: DISPLAY_ITEM_TO_PURCHASE # Action spéciale pour indiquer que c'est l'item à afficher
+      type: DISPLAY_ITEM_TO_PURCHASE
 
-  # Bouton Confirmer
+  # Acheter
   '11':
-    material: LIME_STAINED_GLASS_PANE # Ou EMERALD_BLOCK
+    material: LIME_STAINED_GLASS_PANE
     name: "&aConfirmer l'achat"
     lore:
       - ""
@@ -34,19 +33,43 @@ items:
     action:
       type: CONFIRM_PURCHASE_ACTION
 
-  # Bouton Annuler
+  # Annuler
   '15':
-    material: RED_STAINED_GLASS_PANE # Ou REDSTONE_BLOCK
+    material: RED_STAINED_GLASS_PANE
     name: "&cAnnuler l'achat"
     lore:
-      - "&7Retourenr au menu principal"
+      - "&7Retourner au menu principal"
     action:
-      type: CANCEL_PURCHASE_ACTION # Ou type: "OPEN_MENU" value: "main_auction_house"
+      type: CANCEL_PURCHASE_ACTION
 
-  # Fillers
-  '0':  { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '8':  { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '9':  { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '17': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '18': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '26': { material: BLACK_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  # Vitres
+  '0':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '8':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '9':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '17':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '18':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '26':
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER

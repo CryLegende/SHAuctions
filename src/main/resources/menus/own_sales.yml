@@ -1,8 +1,11 @@
-# Configuration du menu des ventes en cours du joueur
+# Ventes et enchères en cours du joueur (/hdv ownsales) : un clic annule. Les boutons s'écrivent comme dans
+# main_auction_house.yml, où ils sont expliqués. Case '-2', facultative : objet montré quand le joueur n'a rien en vente
+# (material, name, lore).
 
 title: "&8&lHDV &r| Ventes en Cours ({currentPage}/{totalPages})"
 size: 54
 
+# Cases où s'affichent ses annonces, dans l'ordre : leur nombre fait une page
 auction_item_slots:
   - 20
   - 21
@@ -10,8 +13,9 @@ auction_item_slots:
   - 23
   - 24
   - 25
-# Lignes préfixées {sale} = ventes directes uniquement, {bid} = enchères uniquement.
-# Le marqueur est retiré et la ligne masquée si le type ne correspond pas.
+
+# Nom et lignes de chaque annonce, valeurs de auction_bids.yml. {sale} : ligne d'une vente directe seulement, {bid} : ligne d'une
+# enchère seulement.
 auction_item_format:
   name: "{ItemName}"
   lore:
@@ -31,7 +35,8 @@ items:
   '48':
     material: ARROW
     name: "&fPage Précédente"
-    action: { type: PREVIOUS_PAGE }
+    action:
+      type: PREVIOUS_PAGE
 
   '49':
     material: PAPER
@@ -43,9 +48,10 @@ items:
   '50':
     material: ARROW
     name: "&fPage Suivante"
-    action: { type: NEXT_PAGE }
+    action:
+      type: NEXT_PAGE
 
-  # Bouton "Enchères"
+  # Bouton « Enchères »
   '45':
     material: GOLD_INGOT
     name: "&6&lEnchères"
@@ -57,7 +63,7 @@ items:
     requires_permission: false
     permission_node: "shauctions.menu.bids"
 
-  # Bouton "Vos invendus"
+  # Bouton « Vos invendus »
   '46':
     material: POISONOUS_POTATO
     name: "&2Vos Invendus"
@@ -69,7 +75,7 @@ items:
     requires_permission: false
     permission_node: "shauctions.menu.expired"
 
-  # Bouton "Historique des ventes"
+  # Bouton « Historique des ventes »
   '53':
     material: BELL
     name: "&x&F&F&A&7&5&1Historique des Ventes"
@@ -81,21 +87,49 @@ items:
     requires_permission: false
     permission_node: "shauctions.menu.history"
 
-  # Item spécial si aucune vente en cours
-  # '-2':
-  #   material: BARRIER
-  #   name: "&cAucune vente en cours"
-  #   lore:
-  #     - "&7Vous n'avez aucun item en vente actuellement."
-  #   action: { type: INFO }
-
-  # Fillers...
-  '0': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '1': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '7': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '8': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '52': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  # Vitres
+  '0':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '1':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '7':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '8':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '9':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '17':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '47':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '51':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '52':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER

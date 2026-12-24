@@ -1,9 +1,10 @@
-# Configuration du menu des items expirés à récupérer
+# Invendus du joueur (/hdv expired) : un clic récupère l'objet. Les boutons s'écrivent comme dans main_auction_house.yml, où ils
+# sont expliqués. Case '-1', facultative : objet montré quand il n'y a rien à récupérer (material, name, lore).
 
 title: "&8&lHDV &8| Vos invendus ({currentPage}/{totalPages})"
-size: 54 # Ou la taille que vous préférez
+size: 54
 
-# Slots pour afficher les items expirés (réutilise la même clé que pour l'HDV)
+# Cases où s'affichent les invendus, dans l'ordre : leur nombre fait une page
 auction_item_slots:
   - 10
   - 11
@@ -26,11 +27,9 @@ auction_item_slots:
   - 32
   - 33
   - 34
-  # ... etc., autant de slots que vous voulez par page
 
-# Format des items expirés affichés
-auction_item_format: # On réutilise "auction_item_format" pour la structure
-  # Pas de 'material' ici, on affiche l'item réel.
+# Nom et lignes de chaque invendu. Valeurs : {ItemName}, {ItemLore}, {ExpiredTimestamp} (date de fin).
+auction_item_format:
   name: "{ItemName}"
   lore:
     - "{ItemLore}"
@@ -41,45 +40,86 @@ auction_item_format: # On réutilise "auction_item_format" pour la structure
     - "&f&m                                       &r"
 
 items:
-  # Bouton Page Précédente
+  # Page précédente
   '48':
     material: ARROW
     name: "&fPage Précédente"
-    action: { type: PREVIOUS_PAGE }
+    action:
+      type: PREVIOUS_PAGE
 
-  # Bouton Retour (vers HDV principal, par exemple)
+  # Retour à l'hôtel des ventes
   '49':
-    material: PAPER # Ou BARRIER
+    material: PAPER
     name: "&c⤾ Retour &7(clic)"
     action:
       type: OPEN_MENU
-      value: "main_auction_house" # Nom du YML de l'HDV principal
+      value: "main_auction_house"
 
-  # Bouton Page Suivante
+  # Page suivante
   '50':
     material: ARROW
     name: "&fPage Suivante"
-    action: { type: NEXT_PAGE }
+    action:
+      type: NEXT_PAGE
 
-  # Item spécial si aucun item expiré (optionnel)
-  # Le slot -1 est une convention, la logique dans initializeItems() le placera.
-  # '-1':
-  #   material: GLASS_BOTTLE
-  #   name: "&cAucun item invendu"
-  #   lore:
-  #     - "&7Vous n'avez aucun item à récupérer."
-  #   action: { type: INFO } # Juste pour affichage
-
-
-  '0': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '1': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '7': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '8': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '9': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '17': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '45': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '46': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '47': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '51': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '52': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
-  '53': { material: GRAY_STAINED_GLASS_PANE, name: " ", action: { type: FILLER } }
+  # Vitres
+  '0':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '1':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '7':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '8':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '9':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '17':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '45':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '46':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '47':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '51':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '52':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
+  '53':
+    material: GRAY_STAINED_GLASS_PANE
+    name: " "
+    action:
+      type: FILLER
