@@ -111,10 +111,13 @@ public final class WantedManager {
     }
 
     static String sanitize(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        return COLOR_CODES.matcher(raw).replaceAll("").replaceAll("\\s+", " ").trim();
+        String text = raw == null ? "" : raw;
+        String before;
+        do {
+            before = text;
+            text = COLOR_CODES.matcher(text).replaceAll("");
+        } while (!text.equals(before));
+        return text.replaceAll("\\s+", " ").trim();
     }
 
     private static boolean allowedChars(String text) {
