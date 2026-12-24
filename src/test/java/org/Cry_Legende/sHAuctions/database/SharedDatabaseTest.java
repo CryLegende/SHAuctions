@@ -57,7 +57,7 @@ class SharedDatabaseTest {
         if (url == null) {
             url = "jdbc:h2:mem:shau" + UUID.randomUUID().toString().replace("-", "") + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
         }
-        db = new SharedDatabase(LOG, url, System.getenv("SHAU_TEST_USER"), System.getenv("SHAU_TEST_PASSWORD"), 5000);
+        db = new SharedDatabase(LOG, url, System.getenv("SHAU_TEST_USER"), System.getenv("SHAU_TEST_PASSWORD"), 5000, () -> true);
         try (Connection c = db.getConnection(); Statement st = c.createStatement()) {
             for (String table : TABLES) {
                 st.executeUpdate("DROP TABLE IF EXISTS " + table);

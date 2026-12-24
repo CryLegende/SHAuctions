@@ -32,7 +32,7 @@ class AuctionCacheTest {
     @BeforeEach
     void setUp() throws Exception {
         db = new SharedDatabase(LOG, "jdbc:h2:mem:cache" + UUID.randomUUID().toString().replace("-", "")
-            + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", null, null, 5000);
+            + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", null, null, 5000, () -> true);
         db.createTables();
         cache = new AuctionCache(new MariaAuctionDAO(db, LOG, (path, def) -> def), LOG, (path, def) -> options.getOrDefault(path, def));
     }

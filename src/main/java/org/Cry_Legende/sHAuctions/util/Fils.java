@@ -122,14 +122,17 @@ public final class Fils {
         }
     }
 
-    /** Arrêt (fil principal) : plus de nouveau flux, ceux en cours vont au bout (15 s au plus). */
-    public void arreter() {
+    /**
+     * Arrêt (fil principal) : plus de nouveau flux, ceux en cours vont au bout.
+     *
+     * @param couperLaBase appelé au bout de 10 s : un flux qui attend encore une base muette conclut sans elle et l'écrit dans la console
+     */
+    public void arreter(Runnable couperLaBase) {
         flux.shutdown();
-        long fin = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         try {
-            while (!flux.isTerminated() && System.nanoTime() < fin) {
-                vider();
-                flux.awaitTermination(10, TimeUnit.MILLISECONDS);
+            if (!finir(10)) {
+                couperLaBase.run();
+                finir(5);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -142,5 +145,15 @@ public final class Fils {
             tache.cancel();
             tache = null;
         }
+    }
+
+    /** Sert les étapes de jeu des flux en cours jusqu'à ce qu'ils aient tous fini (vrai) ou que ces secondes soient passées (faux). */
+    private boolean finir(long secondes) throws InterruptedException {
+        long fin = System.nanoTime() + TimeUnit.SECONDS.toNanos(secondes);
+        while (!flux.isTerminated() && System.nanoTime() - fin < 0) {
+            vider();
+            flux.awaitTermination(10, TimeUnit.MILLISECONDS);
+        }
+        return flux.isTerminated();
     }
 }

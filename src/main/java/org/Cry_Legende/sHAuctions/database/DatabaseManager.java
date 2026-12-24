@@ -42,7 +42,7 @@ public class DatabaseManager {
         }
         SharedDatabase opened = null;
         try {
-            opened = new SharedDatabase(plugin.getLogger(), url, user, password, timeoutMs);
+            opened = new SharedDatabase(plugin.getLogger(), url, user, password, timeoutMs, plugin::isEnabled);
             opened.createTables();
             opened.raiseAuctionIdsAboveHistory();
             this.shared = opened;

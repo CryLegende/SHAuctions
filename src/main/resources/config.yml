@@ -101,7 +101,8 @@ base-de-donnees:
   url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
   utilisateur: Serveur
   mot-de-passe: CHANGE_ME
-  # Délai maximal de connexion et de réponse de la base, en millisecondes
+  # Délai maximal de connexion à la base, et de réponse à une lecture, en millisecondes. Une vente, un achat, une mise ou un retrait en
+  # cours attend sa réponse jusqu'à dix minutes : elle seule sait si c'est fait.
   delai-ms: 3000
 
 # Économie (via Vault)

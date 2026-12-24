@@ -227,15 +227,19 @@ public class SHAuctions extends JavaPlugin {
         }
         // Achats, mises, règlements en cours : ils vont au bout avant que la base ne ferme
         if (fils != null) {
-            fils.arreter();
+            fils.arreter(this::closeDatabase);
         }
         if (serverAuctions != null) {
             serverAuctions.disable();
         }
+        closeDatabase();
+        instance = null;
+    }
+
+    private void closeDatabase() {
         if (databaseManager != null) {
             databaseManager.close();
         }
-        instance = null;
     }
 
     /**

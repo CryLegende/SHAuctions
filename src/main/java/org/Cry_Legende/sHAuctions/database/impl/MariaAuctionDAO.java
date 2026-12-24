@@ -63,6 +63,13 @@ public class MariaAuctionDAO implements AuctionDAO {
         } catch (SQLException e) {
             throw new UncertainCommit(e, result);
         }
+        // C'est enregistré. La connexion est remise en état ici et non à sa fermeture : perdue à cet instant, elle ferait passer pour un
+        // échec, donc rembourser, ce qui est fait.
+        try {
+            c.setAutoCommit(true);
+        } catch (SQLException ignored) {
+            // la réserve la jette
+        }
     }
 
     /**
@@ -179,7 +186,7 @@ public class MariaAuctionDAO implements AuctionDAO {
         long listed = now();
         String sql = "INSERT INTO " + T + " (seller_uuid, seller_name, item_serialized, price, list_timestamp, expire_timestamp, type, "
             + "claim_token, claim_kind, claimed_by, claimed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, sellerUuid.toString());
             ps.setString(2, sellerName);
             ps.setString(3, serialized);
@@ -209,15 +216,15 @@ public class MariaAuctionDAO implements AuctionDAO {
     }
 
     /**
-     * Rend visible une annonce réservée par ce jeton. Une base lente peut faire le travail sans que sa réponse arrive : ce qu'elle a
-     * fait est vérifié, et l'essai refait une fois.
+     * Rend visible une annonce réservée par ce jeton. Une base coupée au milieu a pu faire le travail sans que sa réponse arrive : ce
+     * qu'elle a fait est vérifié à son retour, et l'essai refait une fois.
      *
-     * @return faux si l'annonce est restée réservée ou si la base ne répond pas
+     * @return faux si l'annonce est restée réservée ou si la base ne revient pas
      */
     public boolean releaseClaim(long id, String token) {
         String sql = "UPDATE " + T + " SET claim_token = NULL, claim_kind = NULL, claimed_by = NULL, claimed_at = NULL WHERE id = ? AND claim_token = ?";
         for (int attempt = 0; attempt < 2; attempt++) {
-            try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setLong(1, id);
                 ps.setString(2, token);
                 if (ps.executeUpdate() > 0) {
@@ -226,8 +233,9 @@ public class MariaAuctionDAO implements AuctionDAO {
             } catch (SQLException e) {
                 logger.log(Level.SEVERE, "Could not release auction " + id + " (attempt " + (attempt + 1) + ")", e);
             }
-            if (Boolean.FALSE.equals(isClaimedBy(id, token))) {
-                return true;
+            Boolean claimed = isClaimedBy(id, token);
+            if (!Boolean.TRUE.equals(claimed)) {
+                return claimed != null;
             }
         }
         return false;
@@ -235,15 +243,13 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /** Supprime une annonce que ce jeton a réservée, même rendue visible entre-temps par un essai dont la réponse s'est perdue. */
     public boolean deleteClaimed(long id, String token) {
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND (claim_token = ? OR claim_token IS NULL)")) {
-            ps.setLong(1, id);
-            ps.setString(2, token);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not delete claimed auction " + id, e);
-            return false;
-        }
+        return Boolean.TRUE.equals(db.insist("annonce " + id + " à supprimer", c -> {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND (claim_token = ? OR claim_token IS NULL)")) {
+                ps.setLong(1, id);
+                ps.setString(2, token);
+                return ps.executeUpdate() > 0;
+            }
+        }));
     }
 
     // ------------------------------------------------------------------ achat
@@ -256,7 +262,7 @@ public class MariaAuctionDAO implements AuctionDAO {
      */
     public AuctionItem claimForPurchase(long id, String token) throws SQLException {
         long now = now();
-        try (Connection c = db.getConnection()) {
+        try (Connection c = db.getWriteConnection()) {
             try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claim_token = ?, claim_kind = 'BUY', claimed_by = ?, claimed_at = ? "
                 + "WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
                 ps.setString(1, token);
@@ -284,7 +290,7 @@ public class MariaAuctionDAO implements AuctionDAO {
      * @return faux si l'annonce n'est plus réservée par ce jeton (rien n'est écrit)
      */
     public boolean finalizePurchase(long id, String token, Sale sale) throws SQLException {
-        try (Connection c = db.getConnection()) {
+        try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND claim_token = ?")) {
@@ -326,7 +332,7 @@ public class MariaAuctionDAO implements AuctionDAO {
      */
     public BidOutcome placeBid(long id, UUID bidder, String bidderName, double amount, double minIncrement,
                                long antiSnipeWindow, long antiSnipeExtension, String token) throws SQLException {
-        try (Connection c = db.getConnection()) {
+        try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
                 AuctionItem row = lock(c, id);
@@ -400,7 +406,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * La mise de ce jeton a-t-elle été enregistrée ?
      *
-     * @return vrai ou faux, ou null si la base ne répond pas
+     * @return vrai ou faux, ou null si la base ne revient pas
      */
     public Boolean bidRecorded(String token) {
         return exists("SELECT 1 FROM " + SharedDatabase.BIDS + " WHERE token = ?", null, token);
@@ -409,7 +415,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * L'annonce a-t-elle disparu de la base ?
      *
-     * @return vrai ou faux, ou null si la base ne répond pas
+     * @return vrai ou faux, ou null si la base ne revient pas
      */
     public Boolean isGone(long id) {
         Boolean present = exists("SELECT 1 FROM " + T + " WHERE id = ?", id, null);
@@ -419,7 +425,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * L'annonce est-elle toujours réservée par ce jeton ?
      *
-     * @return vrai ou faux, ou null si la base ne répond pas
+     * @return vrai ou faux, ou null si la base ne revient pas
      */
     public Boolean isClaimedBy(long id, String token) {
         return exists("SELECT 1 FROM " + T + " WHERE id = ? AND claim_token = ?", id, token);
@@ -427,21 +433,20 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /** Paramètres dans l'ordre : l'id s'il est donné, puis le texte s'il est donné. */
     private Boolean exists(String sql, Long id, String text) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            int i = 1;
-            if (id != null) {
-                ps.setLong(i++, id);
+        return db.insist("vérification", c -> {
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                int i = 1;
+                if (id != null) {
+                    ps.setLong(i++, id);
+                }
+                if (text != null) {
+                    ps.setString(i, text);
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
             }
-            if (text != null) {
-                ps.setString(i, text);
-            }
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Base injoignable pendant une vérification", e);
-            return null;
-        }
+        });
     }
 
     // ------------------------------------------------------------------ annulation
@@ -454,7 +459,7 @@ public class MariaAuctionDAO implements AuctionDAO {
      *         ou null si elle n'était plus disponible
      */
     public AuctionItem cancel(long id, ExpiredEntry toExpired) throws SQLException {
-        try (Connection c = db.getConnection()) {
+        try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
                 AuctionItem row = lock(c, id);
@@ -501,7 +506,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     public Settlement settle(long id, Predicate<UUID> giveDirectly, Predicate<UUID> sellerNotified,
                              Function<AuctionItem, String> itemName) throws SQLException {
         long now = now();
-        try (Connection c = db.getConnection()) {
+        try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
                 AuctionItem row = lock(c, id);

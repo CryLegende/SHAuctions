@@ -57,38 +57,47 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
         }
         String sql = "INSERT INTO " + T + " (original_auction_id, owner_uuid, owner_name, item_serialized, expiration_timestamp, claimed, "
             + "cancel_reason) VALUES (?,?,?,?,?,0,?)";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, originalAuctionId);
-            ps.setString(2, ownerUuid.toString());
-            ps.setString(3, ownerName);
-            ps.setString(4, serialized);
-            ps.setLong(5, expirationTimestamp);
-            if (cancelReason == null) {
-                ps.setNull(6, Types.VARCHAR);
-            } else {
-                ps.setString(6, cancelReason);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setLong(1, originalAuctionId);
+                ps.setString(2, ownerUuid.toString());
+                ps.setString(3, ownerName);
+                ps.setString(4, serialized);
+                ps.setLong(5, expirationTimestamp);
+                if (cancelReason == null) {
+                    ps.setNull(6, Types.VARCHAR);
+                } else {
+                    ps.setString(6, cancelReason);
+                }
+                return ps.executeUpdate() > 0;
+            } catch (SQLIntegrityConstraintViolationException e) {
+                if (attempt > 0) {
+                    return true; // écrit par le premier essai, juste après la vérification
+                }
+                logger.warning("Attempted to add duplicate expired item for original_auction_id: " + originalAuctionId + ". Item not added again.");
+                return false;
+            } catch (SQLException e) {
+                logger.log(Level.SEVERE, "Could not add expired item to database for original_auction_id: " + originalAuctionId, e);
+                // Une base coupée au milieu a pu l'écrire sans que sa réponse arrive : donné en plus au joueur, l'objet serait doublé
+                Boolean stored = isStored(originalAuctionId);
+                if (!Boolean.FALSE.equals(stored)) {
+                    return stored != null;
+                }
             }
-            return ps.executeUpdate() > 0;
-        } catch (SQLIntegrityConstraintViolationException e) {
-            logger.warning("Attempted to add duplicate expired item for original_auction_id: " + originalAuctionId + ". Item not added again.");
-            return false;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not add expired item to database for original_auction_id: " + originalAuctionId, e);
-            // Une base lente a pu l'écrire sans que sa réponse arrive : donné en plus au joueur, l'objet serait doublé
-            return isStored(originalAuctionId);
         }
+        return false;
     }
 
-    private boolean isStored(long originalAuctionId) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT 1 FROM " + T + " WHERE original_auction_id = ?")) {
-            ps.setLong(1, originalAuctionId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+    /** L'invendu de cette annonce est-il en base ? Null si la base ne revient pas. */
+    private Boolean isStored(long originalAuctionId) {
+        return db.insist("invendu de l'annonce " + originalAuctionId, c -> {
+            try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM " + T + " WHERE original_auction_id = ?")) {
+                ps.setLong(1, originalAuctionId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
             }
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not check expired item for original_auction_id: " + originalAuctionId, e);
-            return false;
-        }
+        });
     }
 
     @Override
@@ -126,12 +135,12 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
 
     @Override
     public boolean markAsClaimed(long id) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claimed = 1 WHERE id = ? AND claimed = 0")) {
+        try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claimed = 1 WHERE id = ? AND claimed = 0")) {
             ps.setLong(1, id);
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Error marking expired item as claimed: " + id, e);
-            // Une base lente a pu le marquer sans que sa réponse arrive : rien n'a été donné, il reste à récupérer
+            // Une base coupée au milieu a pu le marquer sans que sa réponse arrive : rien n'a été donné, il reste à récupérer
             markAsUnclaimed(id);
             return false;
         }
@@ -139,13 +148,12 @@ public class MariaExpiredItemDAO implements ExpiredItemDAO {
 
     @Override
     public boolean markAsUnclaimed(long id) {
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claimed = 0 WHERE id = ? AND claimed = 1")) {
-            ps.setLong(1, id);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Error unmarking expired item: " + id, e);
-            return false;
-        }
+        return Boolean.TRUE.equals(db.insist("invendu " + id + " à rendre", c -> {
+            try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claimed = 0 WHERE id = ? AND claimed = 1")) {
+                ps.setLong(1, id);
+                return ps.executeUpdate() > 0;
+            }
+        }));
     }
 
     @Override

@@ -8,6 +8,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -28,11 +31,17 @@ public final class SharedDatabase {
     /** Écrit dans les colonnes claimed_by et server : la base ne sert qu'à un serveur. */
     public static final String SERVER = "local";
 
+    /** Attente de la réponse à une écriture ({@link #getWriteConnection}), et du retour d'une base coupée ({@link #insist}). */
+    private static final long PATIENCE_MS = TimeUnit.MINUTES.toMillis(10);
+
     private final Logger logger;
     private final HikariDataSource pool;
+    private final BooleanSupplier running;
 
-    public SharedDatabase(Logger logger, String url, String user, String password, int timeoutMs) {
+    /** @param running faux dès que le plugin s'arrête : plus personne n'attend le retour de la base */
+    public SharedDatabase(Logger logger, String url, String user, String password, int timeoutMs, BooleanSupplier running) {
         this.logger = logger;
+        this.running = running;
         HikariConfig hikari = new HikariConfig();
         hikari.setPoolName("SHAuctions");
         hikari.setJdbcUrl(url);
@@ -53,6 +62,56 @@ public final class SharedDatabase {
 
     public Connection getConnection() throws SQLException {
         return pool.getConnection();
+    }
+
+    /**
+     * Connexion d'une écriture qui bouge un objet ou de l'argent. Une base lente finit par la faire, même quand plus personne n'attend sa
+     * réponse : abandonnée au bout de quelques secondes, elle se ferait après que l'objet a été rendu ou l'argent remboursé. La
+     * réponse est donc attendue. Hors du fil principal.
+     */
+    public Connection getWriteConnection() throws SQLException {
+        Connection c = pool.getConnection();
+        try {
+            c.setNetworkTimeout(Runnable::run, (int) PATIENCE_MS);
+            return c;
+        } catch (SQLException e) {
+            c.close();
+            throw e;
+        }
+    }
+
+    /** Une question à la base, ou une écriture qui se refait sans danger. */
+    public interface Request<T> {
+        T ask(Connection c) throws SQLException;
+    }
+
+    /**
+     * Repose la question chaque seconde jusqu'à ce que la base réponde : coupée ou redémarrée au milieu d'une écriture, elle seule sait
+     * si elle l'a faite. Hors du fil principal.
+     *
+     * @return sa réponse, ou null après dix minutes de silence ou quand le plugin s'arrête
+     */
+    public <T> T insist(String what, Request<T> request) {
+        long start = System.nanoTime();
+        for (boolean first = true; ; first = false) {
+            try (Connection c = getWriteConnection()) {
+                return request.ask(c);
+            } catch (SQLException e) {
+                if (first) {
+                    logger.log(Level.WARNING, "Base muette (" + what + ") : question reposée jusqu'à son retour", e);
+                }
+            }
+            if (!running.getAsBoolean() || System.nanoTime() - start > TimeUnit.MILLISECONDS.toNanos(PATIENCE_MS)) {
+                logger.severe("Base toujours muette (" + what + ") : abandon.");
+                return null;
+            }
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
     }
 
     public void close() {

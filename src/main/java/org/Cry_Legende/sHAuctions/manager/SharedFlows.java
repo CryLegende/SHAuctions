@@ -164,9 +164,9 @@ public final class SharedFlows {
             return ITEM_NOT_REMOVED;
         }
         if (!auctions.releaseClaim(id, token)) {
-            // Base injoignable : l'annonce est supprimée, tout de suite ou par la tâche des échéances, et l'objet est rendu
+            // Base injoignable : l'objet est rendu et l'annonce supprimée, à son retour ou par la tâche des échéances
+            fils.principal(() -> am.rescueItem(seller.getUniqueId(), itemToSell, id));
             auctions.deleteClaimed(id, token);
-            fils.principal(() -> am.giveOrDrop(seller, itemToSell.clone()));
             plugin.getLogger().severe("Listing " + id + " by " + seller.getName() + " could not be published (database); item given back.");
             return -1;
         }
@@ -226,7 +226,7 @@ public final class SharedFlows {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Purchase of auction " + auctionId + " by " + buyer.getName() + ": reservation failed", e);
             fils.principal(() -> messages().sendMessage(buyer, "generic_error_occurred", detail("base")));
-            // Une base lente a pu réserver l'annonce sans que sa réponse arrive : elle est rendue, rien n'a encore été payé
+            // Une base coupée au milieu a pu réserver l'annonce sans que sa réponse arrive : elle est rendue, rien n'a encore été payé
             auctions.releaseClaim(auctionId, token);
             return;
         }
@@ -341,7 +341,9 @@ public final class SharedFlows {
     private Boolean finalizePurchase(long auctionId, String token, Sale sale) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                return auctions.finalizePurchase(auctionId, token, sale);
+                boolean done = auctions.finalizePurchase(auctionId, token, sale);
+                // au deuxième essai, la réservation a pu partir avec le premier, enregistré juste après la vérification
+                return done || attempt > 0 && Boolean.TRUE.equals(auctions.isGone(auctionId));
             } catch (SQLException e) {
                 plugin.getLogger().log(Level.WARNING, "Purchase of auction " + auctionId + ": finalization failed (attempt " + (attempt + 1) + ")", e);
                 Boolean stillOurs = auctions.isClaimedBy(auctionId, token);

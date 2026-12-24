@@ -28,8 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Une base lente fait ce qu'on lui demande mais sa réponse n'arrive pas à temps : l'objet n'est ni doublé, ni perdu, ni bloqué.
- * Le pilote d'essai passe tout à H2 et, sur les écritures choisies, lève l'erreur d'un délai dépassé.
+ * Une base coupée au milieu a fait ce qu'on lui demandait mais sa réponse n'arrive pas : l'objet n'est ni doublé, ni perdu, ni bloqué.
+ * Le pilote d'essai passe tout à H2 et, sur les écritures choisies, lève l'erreur d'une connexion perdue ; il peut aussi rester muet
+ * quelques secondes ensuite, comme une base qui redémarre.
  */
 class ReponsePerdueTest {
 
@@ -41,11 +42,27 @@ class ReponsePerdueTest {
     private static String cible = "";
     private static int restantes;
     private static boolean faites;
+    /** Silence de la base après une réponse perdue, en ms, et sa fin (System.nanoTime). */
+    private static long silenceMs;
+    private static volatile Long retour;
+    /** La connexion se perd quand elle est remise en état, juste après la validation d'une transaction. */
+    private static boolean perdueApresValidation;
+
+    private static void muette() throws SQLException {
+        Long fin = retour;
+        if (fin != null && System.nanoTime() - fin < 0) {
+            throw new SQLException("Connection refused", "08000");
+        }
+    }
 
     static final class Pilote implements Driver {
         @Override
         public Connection connect(String url, Properties info) throws SQLException {
-            return acceptsURL(url) ? enveloppe(Connection.class, DriverManager.getConnection("jdbc:h2:" + url.substring(12), info), null) : null;
+            if (!acceptsURL(url)) {
+                return null;
+            }
+            muette();
+            return enveloppe(Connection.class, DriverManager.getConnection("jdbc:h2:" + url.substring(12), info), null);
         }
 
         @Override
@@ -81,12 +98,22 @@ class ReponsePerdueTest {
 
     private static <T> T enveloppe(Class<T> type, T vrai, String sql) {
         return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, methode, args) -> {
+            if (methode.getName().startsWith("execute") || methode.getName().equals("prepareStatement") || methode.getName().equals("isValid")) {
+                muette();
+            }
+            if (perdueApresValidation && methode.getName().equals("setAutoCommit") && args[0].equals(true)) {
+                perdueApresValidation = false;
+                throw new SQLException("Connection reset", "08000");
+            }
             if (sql != null && methode.getName().equals("executeUpdate") && restantes > 0 && sql.contains(cible)) {
                 restantes--;
                 if (faites) {
                     appeler(methode, vrai, args);
                 }
-                throw new SQLException("Read timed out", "08000");
+                if (silenceMs > 0) {
+                    retour = System.nanoTime() + silenceMs * 1_000_000;
+                }
+                throw new SQLException("Connection reset", "08000");
             }
             Object rendu = appeler(methode, vrai, args);
             return methode.getName().equals("prepareStatement") ? enveloppe(PreparedStatement.class, (PreparedStatement) rendu, (String) args[0]) : rendu;
@@ -104,13 +131,18 @@ class ReponsePerdueTest {
     private final Driver pilote = new Pilote();
     private SharedDatabase db;
     private MariaAuctionDAO auctions;
+    private boolean enMarche;
 
     @BeforeEach
     void ouvrir() throws SQLException {
         restantes = 0;
+        silenceMs = 0;
+        retour = null;
+        perdueApresValidation = false;
+        enMarche = true;
         DriverManager.registerDriver(pilote);
         db = new SharedDatabase(LOG, "jdbc:perdue:mem:" + UUID.randomUUID().toString().replace("-", "")
-            + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", null, null, 5000);
+            + ";MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", null, null, 500, () -> enMarche);
         db.createTables();
         auctions = new MariaAuctionDAO(db, LOG, (path, def) -> def);
     }
@@ -171,6 +203,40 @@ class ReponsePerdueTest {
         assertEquals(1, compte("claim_token IS NULL"));
     }
 
+    /** Base redémarrée au milieu : rien n'est décidé avant son retour, faite ou non l'écriture ne compte qu'une fois. */
+    @Test
+    void leRetourDeLaBaseEstAttendu() throws Exception {
+        for (boolean travailFait : new boolean[]{true, false}) {
+            long id = vente(A);
+            perdre("SET claim_token = NULL", 1, travailFait);
+            silenceMs = 1500;
+            assertTrue(auctions.releaseClaim(id, A));
+            assertEquals(1, compte("id = " + id + " AND claim_token IS NULL"));
+        }
+    }
+
+    /** Connexion perdue juste après la validation : l'annonce est retirée, ce n'est pas un échec qui la laisserait en vente. */
+    @Test
+    void unePerteApresLaValidationNestPasUnEchec() throws Exception {
+        long id = vente(null);
+        perdueApresValidation = true;
+        assertNotNull(auctions.cancel(id, null));
+        assertEquals(0, compte("id = " + id));
+    }
+
+    /** Serveur qui s'arrête pendant que la base est muette : personne n'attend son retour, l'objet est rendu tout de suite. */
+    @Test
+    void larretNattendPasUneBaseMuette() throws Exception {
+        long id = vente(A);
+        perdre("SET claim_token = NULL", 1, false);
+        silenceMs = 60_000;
+        enMarche = false;
+        long debut = System.nanoTime();
+        assertFalse(auctions.releaseClaim(id, A));
+        assertFalse(auctions.deleteClaimed(id, A));
+        assertTrue(System.nanoTime() - debut < 10_000_000_000L);
+    }
+
     /** Une écriture qui n'a pas été faite est refaite une fois. */
     @Test
     void uneAnnonceNonPublieeEstPublieeAuDeuxiemeEssai() throws Exception {
@@ -180,7 +246,7 @@ class ReponsePerdueTest {
         assertEquals(1, compte("claim_token IS NULL"));
     }
 
-    /** Base muette : l'objet est rendu, donc l'annonce part, même si un essai sans réponse l'avait rendue visible. */
+    /** Publication refusée deux fois : l'objet est rendu, donc l'annonce part, même si un essai sans réponse l'avait rendue visible. */
     @Test
     void uneAnnonceRendueNeResteJamaisEnVente() throws Exception {
         long refusee = vente(A);
