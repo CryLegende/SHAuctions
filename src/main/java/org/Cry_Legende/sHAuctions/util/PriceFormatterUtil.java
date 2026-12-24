@@ -3,7 +3,6 @@ package org.Cry_Legende.sHAuctions.util;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 
 import java.text.DecimalFormat;
-import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.logging.Level;
 
@@ -25,7 +24,7 @@ public class PriceFormatterUtil {
         if (current != null && current.pattern().equals(pattern)) {
             return current.format();
         }
-        DecimalFormat format = (DecimalFormat) NumberFormat.getNumberInstance(Locale.US); // point décimal forcé
+        DecimalFormat format = new DecimalFormat("0", frenchSymbols());
         try {
             format.applyPattern(pattern);
         } catch (IllegalArgumentException e) {
@@ -38,19 +37,24 @@ public class PriceFormatterUtil {
         return format;
     }
 
-    /** Nombre écrit à la française, deux décimales au plus : « 12 500,5 » (espace insécable entre les milliers). */
-    public static String french(double value) {
+    /** Espace insécable entre les milliers, virgule avant les décimales. */
+    private static java.text.DecimalFormatSymbols frenchSymbols() {
         java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(Locale.ROOT);
         symbols.setGroupingSeparator('\u00A0');
         symbols.setDecimalSeparator(',');
-        DecimalFormat format = new DecimalFormat("#,##0.##", symbols);
+        return symbols;
+    }
+
+    /** Nombre écrit à la française, deux décimales au plus : « 12 500,5 » (espace insécable entre les milliers). */
+    public static String french(double value) {
+        DecimalFormat format = new DecimalFormat("#,##0.##", frenchSymbols());
         format.setRoundingMode(java.math.RoundingMode.HALF_UP);
         return format.format(value);
     }
 
     public static String formatPrice(double price) {
         String base = formatter().format(price);
-        // Pour les gros prix, ajouter une forme abrégée entre parenthèses (ex: "1,000,000,000 (1 Md)").
+        // Pour les gros prix, ajouter une forme abrégée entre parenthèses (ex : « 1 000 000 000 (1 Md) »).
         SHAuctions plugin = SHAuctions.getInstance();
         if (plugin != null && plugin.getConfigManager() != null) {
             boolean enabled = plugin.getConfigManager().getBoolean("formatting.abbreviate_large_prices", true);
@@ -80,7 +84,7 @@ public class PriceFormatterUtil {
         }
         String num = String.format(Locale.US, "%.2f", value);
         if (num.contains(".")) {
-            num = num.replaceAll("0+$", "").replaceAll("\\.$", "");
+            num = num.replaceAll("0+$", "").replaceAll("\\.$", "").replace('.', ',');
         }
         return num + " " + suffix;
     }

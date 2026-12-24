@@ -32,9 +32,9 @@ class FormatsTest {
 
     @Test
     void prixAbreges() {
-        assertEquals("1.5 M", PriceFormatterUtil.abbreviate(1_500_000));
+        assertEquals("1,5 M", PriceFormatterUtil.abbreviate(1_500_000));
         assertEquals("2 Md", PriceFormatterUtil.abbreviate(2_000_000_000));
-        assertEquals("12.35 k", PriceFormatterUtil.abbreviate(12_345));
+        assertEquals("12,35 k", PriceFormatterUtil.abbreviate(12_345));
         assertEquals("999", PriceFormatterUtil.abbreviate(999));
     }
 
@@ -79,5 +79,11 @@ class FormatsTest {
         assertFalse(SerializationUtil.isLegacy("H4sIAAAAAAAA/+NiYGBgZGBkAAA="), "format de Paper (serializeAsBytes)");
         assertFalse(SerializationUtil.isLegacy(null));
         assertFalse(SerializationUtil.isLegacy(""));
+    }
+
+    /** Les prix des menus s'écrivent comme partout ailleurs sur le serveur : « 110 000 », jamais « 110,000 ». */
+    @Test
+    void pricesInFrench() {
+        assertEquals("110\u00A0000,00", PriceFormatterUtil.formatPrice(110_000));
     }
 }

@@ -126,7 +126,7 @@ economy:
   currency_name_singular: Pièce
   currency_name_plural: Pièces
   # Seuil (montant) à partir duquel les messages (chat) ajoutent une forme abrégée entre parenthèses.
-  # Ex: "1,000,000,000 SHC (1 Md)". Voir aussi formatting.abbreviate_* pour les menus.
+  # Ex: "1 000 000 000 SHC (1 Md)". Voir aussi formatting.abbreviate_* pour les menus.
   detailed_format_threshold: 1000000
 
 # Limites des enchères
@@ -411,10 +411,11 @@ display_options:
 formatting:
   # Format pour afficher les prix. Utilise java.text.DecimalFormat.
   # Voir: https://docs.oracle.com/javase/8/docs/api/java/text/DecimalFormat.html
-  # Exemple: "#,##0.00" -> 1,234.56 ou 0.50
+  # Dans ce modèle, la virgule sépare les milliers et le point les décimales ; à l'écran, c'est une espace et une virgule :
+  # "#,##0.00" -> 1 234,56 ou 0,50
   price_format: '###,###,###'
   # Pour les gros prix, ajouter une forme abrégée entre parenthèses dans les menus.
-  # Ex: "1,000,000,000 (1 Md)". k = millier, M = million, Md = milliard.
+  # Ex: "1 000 000 000 (1 Md)". k = millier, M = million, Md = milliard.
   abbreviate_large_prices: true
   # Seuil (montant) à partir duquel la forme abrégée est ajoutée.
   abbreviate_threshold: 1000000
