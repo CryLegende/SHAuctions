@@ -212,14 +212,9 @@ public class OwnSalesMenu extends AbstractMenu {
     }
 
     private void handleOwnSaleItemClick(AuctionItem auctionItem, ClickType clickType) {
-        // Par défaut, un clic (gauche ou droit, configurable par le lore) annule la vente si permis
+        // un clic, gauche ou droit, retire la vente ; un refus est dit au joueur par cancelAuction
         if (plugin.getConfigManager().getBoolean("misc.allow_self_cancel", true)) {
-            // Pourrait ajouter une confirmation GUI ici si souhaité, pour l'instant action directe
             auctionManager.cancelAuction(viewer, auctionItem.getId(), false, null, this::refresh);
-            // Si !cancelled, AuctionManager aura envoyé un message d'erreur au joueur.
-        } else {
-            // Optionnel: message si l'annulation par soi-même est désactivée
-            // viewer.sendMessage(plugin.getMessageManager().translateColors("&cL'annulation de vos propres ventes est désactivée."));
         }
     }
 }
