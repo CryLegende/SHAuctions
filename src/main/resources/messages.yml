@@ -383,6 +383,69 @@ server_launch_done: '&7&l« &a&lSH &8&l» &7Lancée : %kind% &7du lot &a%lot% &7
 server_skip_done: '&7&l« &a&lSH &8&l» &7Retirée du planning : %kind% &7du &a%date%&7.'
 server_skip_none: '&7&l« &e&lSH &8&l» &7Plus rien de prévu au planning d''ici la fin de la semaine.'
 
+# --- Annonces bloquées (/shauctions blocked et /shauctions release, pour l'administration) ---
+# Quand le serveur s'est coupé au milieu d'une vente ou d'un achat, l'annonce reste réservée et ne se voit plus dans /hdv.
+# Partout ici : %id% (numéro de l'annonce), %amount%, %item%, %seller%, %price% (son prix), %buyer% (l'acheteur) et %date%.
+# Dans release.doubt : %buyer_money% et %seller_money%, leur argent juste avant l'achat. Dans release.fact : %owner%, à qui est l'invendu.
+blocked:
+  none: '&7&l« &a&lSH &8&l» &7Aucune annonce &abloquée&7.'
+  header: '&7&l« &e&lSH &8&l» &7Annonces bloquées : &e%count%&7. Un clic écrit la commande.'
+  line: ' &8• &e%id% &8» &7%amount% x &f%item% &7de &e%seller%&7, &a%price% SHCoins &8: &7%reason%'
+  reason:
+    purchase: 'achat de &e%buyer% &7coupé le &e%date%'
+    listing: 'mise en vente coupée le &e%date%&7, s''efface toute seule'
+    unsettled: 'finie le &e%date%&7, pas encore réglée (voir la console)'
+    unreadable: 'finie le &e%date%&7, son objet ne se lit plus'
+release:
+  usage: '&7&l« &c&lSH &8&l» &7Utilisation : &e/shauctions release <numéro>&7. Les numéros : &e/shauctions blocked&7.'
+  busy: '&7&l« &6&lSH &8&l» &7L''annonce &6%id% &7est en train d''être vendue ou achetée. &6Réessayez dans un instant&7.'
+  # Annonce qui n'attend rien du staff : ce que la base en sait, une ligne par fait
+  not-blocked: '&7&l« &e&lSH &8&l» &7Annonce &e%id% &7: rien à débloquer. Ce que la base en sait :'
+  fact:
+    on-sale: ' &8• &7%amount% x &f%item% &7de &e%seller%&7, en vente à &a%price% SHCoins &7jusqu''au &e%date%'
+    on-bid: ' &8• &7%amount% x &f%item% &7de &e%seller%&7, aux enchères jusqu''au &e%date%'
+    ended: ' &8• &7%amount% x &f%item% &7de &e%seller%&7, finie le &e%date%&7, se règle toute seule'
+    unreadable: ' &8• &7L''objet de &e%seller% &7ne se lit plus : l''annonce est gardée telle quelle'
+    sold-to: ' &8• &7Vendue à &e%buyer% &7pour &a%price% SHCoins &7le &e%date%'
+    stored: ' &8• &7Dans les invendus de &e%owner% &7depuis le &e%date%'
+    taken: ' &8• &7Récupérée par &e%owner% &7dans ses invendus'
+    bid: ' &8• &7Mise enregistrée : &a%price% SHCoins &7de &e%buyer% &7le &e%date%'
+    unknown: ' &8• &7Plus en vente, ni vendue, ni dans les invendus : retirée, récupérée, ou numéro faux'
+  # Achat coupé au milieu : ce qui est sûr, ce qu'il faut regarder, puis les suites possibles (un clic écrit la commande)
+  doubt:
+    auction: '&7&l« &6&lSH &8&l» &7Annonce &6%id% &7: %amount% x &f%item% &7de &6%seller%&7, &a%price% SHCoins&7.'
+    purchase: ' &8• &7Le serveur s''est coupé pendant l''achat de &6%buyer%&7, le &6%date%&7. L''objet n''a pas été donné.'
+    unsure: ' &8• &7Au redémarrage, leur argent ne disait pas si c''était payé : &6rien n''est fait&7.'
+    money: ' &8• &7Juste avant : &6%buyer% &7avait &a%buyer_money% SHCoins&7, &6%seller% &7avait &a%seller_money% SHCoins&7.'
+    money-server: ' &8• &7Juste avant : &6%buyer% &7avait &a%buyer_money% SHCoins&7.'
+    check: ' &8• &7Comparez à leur solde juste après (&e/shmoney journal %buyer%&7, &e/shmoney journal %seller%&7), puis choisissez :'
+    check-server: ' &8• &7Comparez à son solde juste après (&e/shmoney journal %buyer%&7), puis choisissez :'
+  choice:
+    relist: ' &8• &e/shauctions release %id% relist &8: &7%buyer% n''a pas payé, l''annonce revient en vente'
+    sold: ' &8• &e/shauctions release %id% sold &8: &7%buyer% a payé et %seller% a été payé, l''objet va dans les invendus de %buyer%'
+    sold-server: ' &8• &e/shauctions release %id% sold &8: &7%buyer% a payé, le lot va dans ses invendus'
+    pay: ' &8• &e/shauctions release %id% pay &8: &7%buyer% a payé mais %seller% n''a rien reçu : pareil, et %seller% est payé'
+  # Ce qui vient d'être fait
+  relisted: '&7&l« &a&lSH &8&l» &7Annonce &a%id% &7remise en vente.'
+  relisted-ended: '&7&l« &a&lSH &8&l» &7Annonce &a%id% &7débloquée. Sa durée est passée : elle se termine comme une vente sans acheteur.'
+  sold: '&7&l« &a&lSH &8&l» &7Vente &a%id% &7conclue : l''objet attend &a%buyer% &7dans ses invendus.'
+  paid: '&7&l« &a&lSH &8&l» &7Vente &a%id% &7conclue : l''objet attend &a%buyer% &7dans ses invendus, &a%seller% &7a reçu &a%price% SHCoins&7.'
+  pay-failed: '&7&l« &c&lSH &8&l» &7Vente &c%id% &7conclue, mais &c%seller% &7n''a pas pu être payé : donnez-lui &c%price% SHCoins&7.'
+  listing: '&7&l« &a&lSH &8&l» &7Annonce &a%id% &7effacée : elle n''a jamais été en vente, &a%seller% &7a gardé l''objet.'
+  delivered: '&7&l« &a&lSH &8&l» &7Vente &a%id% &7enregistrée : &a%buyer% &7avait payé et reçu l''objet.'
+  changed: '&7&l« &6&lSH &8&l» &7L''annonce &6%id% &7vient de changer, rien n''est fait. Retapez la commande pour voir où elle en est.'
+  # À l'acheteur, s'il est connecté
+  buyer: '&7&l« &a&lSH &8&l» &7Votre achat &a%item% &7vous attend dans vos invendus, &e/hdv expired&7.'
+  # Fin de la ligne écrite dans SHLogs (%result% de logs.deblocages, dans config.yml)
+  log:
+    relisted: 'remise en vente'
+    sold: 'vente conclue, objet dans les invendus de l''acheteur'
+    paid: 'vente conclue, objet dans les invendus de l''acheteur, vendeur payé'
+    pay-failed: 'vente conclue, objet dans les invendus de l''acheteur, vendeur à payer à la main'
+    listing: 'jamais mise en vente, effacée'
+    delivered: 'déjà payée et livrée, vente enregistrée'
+    doubt: 'rien, argent à vérifier'
+
 # --- Textes repris dans d'autres messages ou dans les menus ---
 # Détail donné dans generic_error_occurred (%error_details%)
 erreurs-detail:

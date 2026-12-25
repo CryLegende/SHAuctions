@@ -8,7 +8,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,11 +27,8 @@ public final class SharedDatabase {
     public static final String WANTED = "shauctions_wanted";
     public static final String BIDS = "shauctions_bids";
     public static final String FOLLOWS = "shauctions_follows";
-    /** Écrit dans les colonnes claimed_by et server : la base ne sert qu'à un serveur. */
+    /** Écrit dans la colonne server, et dans claimed_by pour une mise en vente (un achat y met son acheteur) : la base ne sert qu'à un serveur. */
     public static final String SERVER = "local";
-
-    /** Attente de la réponse à une écriture ({@link #getWriteConnection}), et du retour d'une base coupée ({@link #insist}). */
-    private static final long PATIENCE_MS = TimeUnit.MINUTES.toMillis(10);
 
     private final Logger logger;
     private final HikariDataSource pool;
@@ -67,12 +63,12 @@ public final class SharedDatabase {
     /**
      * Connexion d'une écriture qui bouge un objet ou de l'argent. Une base lente finit par la faire, même quand plus personne n'attend sa
      * réponse : abandonnée au bout de quelques secondes, elle se ferait après que l'objet a été rendu ou l'argent remboursé. La
-     * réponse est donc attendue. Hors du fil principal.
+     * réponse est donc attendue tant que la connexion tient. Hors du fil principal.
      */
     public Connection getWriteConnection() throws SQLException {
         Connection c = pool.getConnection();
         try {
-            c.setNetworkTimeout(Runnable::run, (int) PATIENCE_MS);
+            c.setNetworkTimeout(Runnable::run, 0);
             return c;
         } catch (SQLException e) {
             c.close();
@@ -89,10 +85,9 @@ public final class SharedDatabase {
      * Repose la question chaque seconde jusqu'à ce que la base réponde : coupée ou redémarrée au milieu d'une écriture, elle seule sait
      * si elle l'a faite. Hors du fil principal.
      *
-     * @return sa réponse, ou null après dix minutes de silence ou quand le plugin s'arrête
+     * @return sa réponse, ou null si le plugin s'arrête avant
      */
     public <T> T insist(String what, Request<T> request) {
-        long start = System.nanoTime();
         for (boolean first = true; ; first = false) {
             try (Connection c = getWriteConnection()) {
                 return request.ask(c);
@@ -101,7 +96,7 @@ public final class SharedDatabase {
                     logger.log(Level.WARNING, "Base muette (" + what + ") : question reposée jusqu'à son retour", e);
                 }
             }
-            if (!running.getAsBoolean() || System.nanoTime() - start > TimeUnit.MILLISECONDS.toNanos(PATIENCE_MS)) {
+            if (!running.getAsBoolean()) {
                 logger.severe("Base toujours muette (" + what + ") : abandon.");
                 return null;
             }
@@ -137,6 +132,8 @@ public final class SharedDatabase {
                 + "claim_kind VARCHAR(8) NULL,"
                 + "claimed_by VARCHAR(32) NULL,"
                 + "claimed_at BIGINT NULL,"
+                + "buyer_money DOUBLE NULL,"
+                + "seller_money DOUBLE NULL,"
                 + "PRIMARY KEY (id),"
                 + "KEY idx_auctions_type_expire (type, expire_timestamp),"
                 + "KEY idx_auctions_seller (seller_uuid),"

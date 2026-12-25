@@ -34,6 +34,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     private static final String T = SharedDatabase.AUCTIONS;
     private static final String COLUMNS = "id, seller_uuid, seller_name, item_serialized, price, list_timestamp, expire_timestamp, type, "
         + "highest_bid, highest_bidder_uuid, highest_bidder_name";
+    private static final String CLAIM = "claim_token, claim_kind, claimed_by, claimed_at, buyer_money, seller_money";
     private static final String VISIBLE = "claim_token IS NULL";
 
     private final SharedDatabase db;
@@ -215,6 +216,25 @@ public class MariaAuctionDAO implements AuctionDAO {
         }
     }
 
+    /** Rend visible une annonce réservée par ce jeton, en un seul essai. Faux si elle ne l'était plus : rien n'est écrit. */
+    public boolean relist(long id, String token) throws SQLException {
+        return reservedBy(id, token, "UPDATE " + T + " SET claim_token = NULL, claim_kind = NULL, claimed_by = NULL, claimed_at = NULL");
+    }
+
+    /** Supprime une mise en vente jamais terminée, réservée par ce jeton : le vendeur a encore l'objet. Faux si elle n'y est plus. */
+    public boolean deleteStaleListing(long id, String token) throws SQLException {
+        return reservedBy(id, token, "DELETE FROM " + T);
+    }
+
+    /** Une écriture sur une annonce, seulement si elle est encore réservée par ce jeton. */
+    private boolean reservedBy(long id, String token, String write) throws SQLException {
+        try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement(write + " WHERE id = ? AND claim_token = ?")) {
+            ps.setLong(1, id);
+            ps.setString(2, token);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     /**
      * Rend visible une annonce réservée par ce jeton. Une base coupée au milieu a pu faire le travail sans que sa réponse arrive : ce
      * qu'elle a fait est vérifié à son retour, et l'essai refait une fois.
@@ -222,12 +242,9 @@ public class MariaAuctionDAO implements AuctionDAO {
      * @return faux si l'annonce est restée réservée ou si la base ne revient pas
      */
     public boolean releaseClaim(long id, String token) {
-        String sql = "UPDATE " + T + " SET claim_token = NULL, claim_kind = NULL, claimed_by = NULL, claimed_at = NULL WHERE id = ? AND claim_token = ?";
         for (int attempt = 0; attempt < 2; attempt++) {
-            try (Connection c = db.getWriteConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-                ps.setLong(1, id);
-                ps.setString(2, token);
-                if (ps.executeUpdate() > 0) {
+            try {
+                if (relist(id, token)) {
                     return true;
                 }
             } catch (SQLException e) {
@@ -258,18 +275,24 @@ public class MariaAuctionDAO implements AuctionDAO {
      * Réserve une vente directe pour un achat : un seul acheteur y parvient. L'annonce rendue est celle qui a été
      * réservée (relue par le jeton). Une erreur ne dit pas si la réservation a été prise : la rendre par {@link #releaseClaim}.
      *
+     * @param buyer       gardé avec la réservation, comme l'argent des deux joueurs : si le serveur se coupe au milieu, la base dit à qui
+     *                    était l'achat et permet de savoir s'il a été payé ({@link Claim})
+     * @param buyerMoney  argent de l'acheteur avant de payer
+     * @param sellerMoney argent du vendeur avant d'être payé
      * @return l'annonce réservée, ou null si elle n'est plus en vente (achetée, retirée, expirée, déjà réservée)
      */
-    public AuctionItem claimForPurchase(long id, String token) throws SQLException {
+    public AuctionItem claimForPurchase(long id, String token, UUID buyer, double buyerMoney, double sellerMoney) throws SQLException {
         long now = now();
         try (Connection c = db.getWriteConnection()) {
-            try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claim_token = ?, claim_kind = 'BUY', claimed_by = ?, claimed_at = ? "
-                + "WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
+            try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claim_token = ?, claim_kind = 'BUY', claimed_by = ?, claimed_at = ?, "
+                + "buyer_money = ?, seller_money = ? WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
                 ps.setString(1, token);
-                ps.setString(2, SharedDatabase.SERVER);
+                ps.setString(2, buyer.toString().replace("-", ""));
                 ps.setLong(3, now);
-                ps.setLong(4, id);
-                ps.setLong(5, now);
+                ps.setDouble(4, buyerMoney);
+                ps.setDouble(5, sellerMoney);
+                ps.setLong(6, id);
+                ps.setLong(7, now);
                 if (ps.executeUpdate() == 0) {
                     return null;
                 }
@@ -287,9 +310,10 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * Termine un achat réservé : l'annonce est supprimée et la vente enregistrée dans la même transaction.
      *
+     * @param toExpired l'objet est rangé aussi, dans les invendus de l'acheteur
      * @return faux si l'annonce n'est plus réservée par ce jeton (rien n'est écrit)
      */
-    public boolean finalizePurchase(long id, String token, Sale sale) throws SQLException {
+    public boolean finalizePurchase(long id, String token, Sale sale, boolean toExpired) throws SQLException {
         try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
@@ -302,6 +326,9 @@ public class MariaAuctionDAO implements AuctionDAO {
                     }
                 }
                 insertSale(c, sale);
+                if (toExpired) {
+                    insertExpired(c, id, sale.buyerUuid(), sale.buyerName(), sale.itemSerialized(), now(), null);
+                }
                 commit(c, Boolean.TRUE);
                 return true;
             } catch (SQLException | RuntimeException e) {
@@ -543,37 +570,108 @@ public class MariaAuctionDAO implements AuctionDAO {
         }
     }
 
-    // ------------------------------------------------------------------ réservations orphelines
+    // ------------------------------------------------------------------ réservations, ce que la base sait d'une annonce
 
-    /** Réservation restée en place (serveur arrêté brutalement, base indisponible au mauvais moment). */
-    public record StaleClaim(long id, String kind, long claimedAt, String sellerName, double price) {
+    /**
+     * Réservation posée sur une annonce.
+     *
+     * @param kind        LIST (mise en vente) ou BUY (achat)
+     * @param buyer       qui achète, ou null si la base ne le dit pas
+     * @param since       depuis quand, en secondes
+     * @param buyerMoney  argent de l'acheteur avant de payer, ou null si la base ne le dit pas
+     * @param sellerMoney argent du vendeur avant d'être payé, ou null
+     */
+    public record Claim(String token, String kind, UUID buyer, long since, Double buyerMoney, Double sellerMoney) {
     }
 
-    public List<StaleClaim> staleClaims(long olderThan) throws SQLException {
-        List<StaleClaim> out = new ArrayList<>();
+    /** Annonce réservée : une opération est en cours, ou le serveur s'est coupé au milieu. */
+    public record Reserved(AuctionItem auction, Claim claim) {
+    }
+
+    /** Vente enregistrée. */
+    public record Sold(String buyer, double price, long at) {
+    }
+
+    /** Objet dans les invendus de quelqu'un, déjà récupéré ou non. */
+    public record Stored(String owner, boolean taken, long at) {
+    }
+
+    /** Mise enregistrée. */
+    public record Bid(String bidder, double amount, long at) {
+    }
+
+    /**
+     * Ce que la base sait d'une annonce : chaque élément est null quand elle n'en sait rien. {@code bids} : les dernières mises
+     * enregistrées, la plus récente en premier.
+     */
+    public record Dossier(AuctionItem auction, Claim claim, Sold sold, Stored stored, List<Bid> bids) {
+    }
+
+    /** Toutes les annonces réservées, les plus anciennes en premier. */
+    public List<Reserved> reserved() throws SQLException {
+        List<Reserved> out = new ArrayList<>();
         try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT id, claim_kind, claimed_at, seller_name, price FROM " + T
-                 + " WHERE claim_token IS NOT NULL AND claimed_at < ?")) {
-            ps.setLong(1, olderThan);
+             PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + ", " + CLAIM + " FROM " + T
+                 + " WHERE claim_token IS NOT NULL ORDER BY id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                out.add(new Reserved(map(rs), claim(rs)));
+            }
+        }
+        return out;
+    }
+
+    /** Une annonce, en vente ou non : les tables sont lues dans l'ordre où elle les traverse, rien ne lui échappe entre deux lectures. */
+    public Dossier inspect(long id) throws SQLException {
+        try (Connection c = db.getConnection()) {
+            Reserved row = one(c, "SELECT " + COLUMNS + ", " + CLAIM + " FROM " + T + " WHERE id = ?", id, rs -> new Reserved(map(rs), claim(rs)));
+            Sold sold = one(c, "SELECT buyer_name, price, sold_timestamp FROM " + SharedDatabase.SOLD + " WHERE original_auction_id = ?", id,
+                rs -> new Sold(rs.getString(1), rs.getDouble(2), rs.getLong(3)));
+            Stored stored = one(c, "SELECT owner_name, claimed, expiration_timestamp FROM " + SharedDatabase.EXPIRED
+                + " WHERE original_auction_id = ?", id, rs -> new Stored(rs.getString(1), rs.getInt(2) != 0, rs.getLong(3)));
+            List<Bid> bids = rows(c, "SELECT bidder_name, amount, placed_at FROM " + SharedDatabase.BIDS
+                + " WHERE auction_id = ? ORDER BY id DESC LIMIT 5", id, rs -> new Bid(rs.getString(1), rs.getDouble(2), rs.getLong(3)));
+            return new Dossier(row == null ? null : row.auction(), row == null ? null : row.claim(), sold, stored, bids);
+        }
+    }
+
+    private interface Row<R> {
+        R read(ResultSet rs) throws SQLException;
+    }
+
+    private static <R> R one(Connection c, String sql, long id, Row<R> row) throws SQLException {
+        List<R> found = rows(c, sql, id, row);
+        return found.isEmpty() ? null : found.getFirst();
+    }
+
+    private static <R> List<R> rows(Connection c, String sql, long id, Row<R> row) throws SQLException {
+        List<R> out = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    out.add(new StaleClaim(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getDouble(5)));
+                    out.add(row.read(rs));
                 }
             }
         }
         return out;
     }
 
-    /**
-     * Supprime une mise en vente jamais terminée. Le serveur s'est arrêté avant de rendre l'annonce visible : l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est encore.
-     */
-    public boolean deleteStaleListing(long id, long olderThan) throws SQLException {
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("DELETE FROM " + T + " WHERE id = ? AND claim_kind = 'LIST' AND claimed_at < ?")) {
-            ps.setLong(1, id);
-            ps.setLong(2, olderThan);
-            return ps.executeUpdate() > 0;
+    /** La réservation de cette ligne, ou null. */
+    private static Claim claim(ResultSet rs) throws SQLException {
+        String token = rs.getString("claim_token");
+        if (token == null) {
+            return null;
         }
+        String by = rs.getString("claimed_by");
+        UUID buyer = by != null && by.length() == 32
+            ? new UUID(Long.parseUnsignedLong(by, 0, 16, 16), Long.parseUnsignedLong(by, 16, 32, 16)) : null;
+        return new Claim(token, rs.getString("claim_kind"), buyer, rs.getLong("claimed_at"), money(rs, "buyer_money"), money(rs, "seller_money"));
+    }
+
+    private static Double money(ResultSet rs, String column) throws SQLException {
+        double amount = rs.getDouble(column);
+        return rs.wasNull() ? null : amount;
     }
 
     // ------------------------------------------------------------------ écritures internes

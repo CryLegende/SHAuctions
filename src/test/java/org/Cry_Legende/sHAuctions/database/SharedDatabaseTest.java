@@ -45,6 +45,7 @@ class SharedDatabaseTest {
     private static final Logger LOG = Logger.getLogger("SharedDatabaseTest");
     private static final String[] TABLES = {"shauctions_auctions", "shauctions_sold_items", "shauctions_expired_items", "shauctions_wanted",
         "shauctions_bids"};
+    private static final UUID BUYER = UUID.randomUUID();
 
     private SharedDatabase db;
     private MariaAuctionDAO auctions;
@@ -136,16 +137,16 @@ class SharedDatabaseTest {
         List<Callable<String>> buyers = new ArrayList<>();
         for (int i = 0; i < 16; i++) {
             String token = UUID.randomUUID().toString();
-            buyers.add(() -> auctions.claimForPurchase(id, token) != null ? token : null);
+            buyers.add(() -> auctions.claimForPurchase(id, token, BUYER, 5000, 20) != null ? token : null);
         }
         List<String> winners = race(buyers).stream().filter(t -> t != null).toList();
         assertEquals(1, winners.size(), "une seule réservation");
         assertNull(auctions.getAuctionById(id), "annonce réservée invisible");
         MariaAuctionDAO.Sale sale = new MariaAuctionDAO.Sale(id, UUID.randomUUID(), "Vendeur", UUID.randomUUID(), "Acheteur", "Objet", "OBJET",
             1000, "SALE", false);
-        assertFalse(auctions.finalizePurchase(id, UUID.randomUUID().toString(), sale), "un autre jeton ne finalise rien");
-        assertTrue(auctions.finalizePurchase(id, winners.get(0), sale));
-        assertFalse(auctions.finalizePurchase(id, winners.get(0), sale), "pas deux fois");
+        assertFalse(auctions.finalizePurchase(id, UUID.randomUUID().toString(), sale, false), "un autre jeton ne finalise rien");
+        assertTrue(auctions.finalizePurchase(id, winners.get(0), sale, false));
+        assertFalse(auctions.finalizePurchase(id, winners.get(0), sale, false), "pas deux fois");
         assertEquals(1, count("SELECT COUNT(*) FROM shauctions_sold_items WHERE original_auction_id = " + id));
         assertTrue(auctions.isGone(id));
     }
@@ -154,11 +155,11 @@ class SharedDatabaseTest {
     void releasedReservationIsBuyableAgain() throws Exception {
         long id = insert("SALE", 1000, now() + 3600);
         String token = UUID.randomUUID().toString();
-        assertNotNull(auctions.claimForPurchase(id, token));
+        assertNotNull(auctions.claimForPurchase(id, token, BUYER, 5000, 20));
         assertTrue(auctions.isClaimedBy(id, token));
         assertTrue(auctions.releaseClaim(id, token));
         assertNotNull(auctions.getAuctionById(id));
-        assertNotNull(auctions.claimForPurchase(id, UUID.randomUUID().toString()));
+        assertNotNull(auctions.claimForPurchase(id, UUID.randomUUID().toString(), BUYER, 5000, 20));
     }
 
     /**
@@ -293,7 +294,7 @@ class SharedDatabaseTest {
     void reservedAuctionsAreNeverSettledNorCancelled() throws Exception {
         long id = insert("SALE", 100, now() + 3600);
         String token = UUID.randomUUID().toString();
-        assertNotNull(auctions.claimForPurchase(id, token));
+        assertNotNull(auctions.claimForPurchase(id, token, BUYER, 5000, 20));
         assertNull(auctions.cancel(id, null));
         sql("UPDATE shauctions_auctions SET expire_timestamp = " + (now() - 1) + " WHERE id = " + id);
         assertNull(auctions.settle(id, u -> false, u -> false, a -> "Objet"));
@@ -318,13 +319,73 @@ class SharedDatabaseTest {
     @Test
     void interruptedListingIsReportedAndDeleted() throws Exception {
         long id = insert("SALE", 100, now() + 3600);
-        sql("UPDATE shauctions_auctions SET claim_token = '" + UUID.randomUUID() + "', claim_kind = 'LIST', claimed_by = 'poc1', "
+        String token = UUID.randomUUID().toString();
+        sql("UPDATE shauctions_auctions SET claim_token = '" + token + "', claim_kind = 'LIST', claimed_by = 'local', "
             + "claimed_at = " + (now() - 3600) + " WHERE id = " + id);
-        List<MariaAuctionDAO.StaleClaim> stale = auctions.staleClaims(now() - 600);
-        assertEquals(1, stale.size());
-        assertEquals("LIST", stale.get(0).kind());
-        assertTrue(auctions.deleteStaleListing(id, now() - 600));
+        List<MariaAuctionDAO.Reserved> reserved = auctions.reserved();
+        assertEquals(1, reserved.size());
+        assertEquals(id, reserved.get(0).auction().getId());
+        assertEquals(new MariaAuctionDAO.Claim(token, "LIST", null, reserved.get(0).claim().since(), null, null), reserved.get(0).claim());
+        assertFalse(auctions.deleteStaleListing(id, UUID.randomUUID().toString()), "un autre jeton n'efface rien");
+        assertTrue(auctions.deleteStaleListing(id, token));
         assertTrue(auctions.isGone(id));
+    }
+
+    /** Achat coupé au milieu : la base dit à qui il était, et plusieurs reprises au même instant n'en font qu'une. */
+    @Test
+    void interruptedPurchaseIsReleasedOnce() throws Exception {
+        for (int round = 0; round < 6; round++) {
+            long id = insert("SALE", 1000, now() + 3600);
+            String token = UUID.randomUUID().toString();
+            assertNotNull(auctions.claimForPurchase(id, token, BUYER, 5000, 20));
+            MariaAuctionDAO.Dossier dossier = auctions.inspect(id);
+            assertEquals(BUYER, dossier.claim().buyer());
+            assertEquals("BUY", dossier.claim().kind());
+            assertEquals(5000, dossier.claim().buyerMoney());
+            assertEquals(20, dossier.claim().sellerMoney());
+            MariaAuctionDAO.Sale sale = new MariaAuctionDAO.Sale(id, UUID.randomUUID(), "Vendeur", BUYER, "Acheteur", "Objet", "OBJET", 1000, "SALE", false);
+            List<Callable<Boolean>> staff = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                staff.add(() -> auctions.relist(id, token));
+                staff.add(() -> auctions.finalizePurchase(id, token, sale, true));
+            }
+            assertEquals(1, race(staff).stream().filter(Boolean::booleanValue).count());
+            boolean back = auctions.getAuctionById(id) != null;
+            int expected = back ? 0 : 1;
+            assertEquals(!back, auctions.isGone(id));
+            assertEquals(expected, count("SELECT COUNT(*) FROM shauctions_sold_items WHERE original_auction_id = " + id));
+            assertEquals(expected, count("SELECT COUNT(*) FROM shauctions_expired_items WHERE claimed = 0 AND original_auction_id = " + id
+                + " AND owner_uuid = '" + BUYER + "'"));
+        }
+    }
+
+    /** Ce que la base sait d'une annonce, où qu'elle en soit. */
+    @Test
+    void anAuctionIsFoundWhereverItIs() throws Exception {
+        assertEquals(new MariaAuctionDAO.Dossier(null, null, null, null, List.of()), auctions.inspect(999));
+
+        long sold = insert("SALE", 1000, now() + 3600);
+        MariaAuctionDAO.Dossier onSale = auctions.inspect(sold);
+        assertEquals(1000, onSale.auction().getPrice());
+        assertNull(onSale.claim());
+        String token = UUID.randomUUID().toString();
+        auctions.claimForPurchase(sold, token, BUYER, 5000, 20);
+        assertTrue(auctions.finalizePurchase(sold, token, new MariaAuctionDAO.Sale(sold, UUID.randomUUID(), "Vendeur", BUYER, "Acheteur", "Objet",
+            "OBJET", 1000, "SALE", false), true));
+        MariaAuctionDAO.Dossier done = auctions.inspect(sold);
+        assertNull(done.auction());
+        assertEquals("Acheteur", done.sold().buyer());
+        assertEquals("Acheteur", done.stored().owner());
+        assertFalse(done.stored().taken());
+        sql("UPDATE shauctions_expired_items SET claimed = 1 WHERE original_auction_id = " + sold);
+        assertTrue(auctions.inspect(sold).stored().taken());
+
+        long bid = insert("BID", 100, now() + 3600);
+        for (int amount = 100; amount <= 700; amount += 100) {
+            assertEquals(BidStatus.OK, auctions.placeBid(bid, UUID.randomUUID(), "J" + amount, amount, 1, 0, 0, UUID.randomUUID().toString()).status());
+        }
+        assertEquals(List.of("J700", "J600", "J500", "J400", "J300"),
+            auctions.inspect(bid).bids().stream().map(MariaAuctionDAO.Bid::bidder).toList(), "les cinq dernières, la plus récente en premier");
     }
 
     /** Une base remplie à la main : la numérotation repart au-dessus de tout ce qui existe déjà. */

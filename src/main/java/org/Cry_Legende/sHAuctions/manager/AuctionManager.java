@@ -421,6 +421,11 @@ public class AuctionManager {
         shared.processExpired();
     }
 
+    /** Annonces bloquées par un arrêt au milieu d'une vente ou d'un achat (/shauctions blocked, release). */
+    public BlockedListings blockedListings() {
+        return shared.blocked();
+    }
+
     /** Ventes faites pendant l'absence de chaque vendeur connecté. */
     public OfflineSalesRecap offlineSales() {
         return offlineSales;
@@ -537,7 +542,7 @@ public class AuctionManager {
             && !expiredItemDAO.addExpiredItem(expiredItem.getOriginalAuctionId(), expiredItem.getOwnerUuid(), expiredItem.getOwnerName(),
                 itemStack, expiredItem.getExpirationTimestamp(), expiredItem.getCancelReason())) {
             plugin.getLogger().severe("Expired item ID " + expiredItemId + " was marked as claimed but " + player.getName()
-                + " left before receiving it: set claimed = 0 by hand.");
+                + " left before receiving it: give back by hand " + itemStack.getAmount() + " x " + getItemNameForMessage(itemStack) + ".");
         }
     }
 

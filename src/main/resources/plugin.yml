@@ -27,9 +27,9 @@ commands:
       - ah
       - auctionhouse
   shauctions:
-    description: Administration de SHAuctions (reload, info, enchères et ventes du serveur).
-    usage: /shauctions <reload|info|plan|launch|skip>
-    permission: shauctions.admin.reload;shauctions.admin.info;shauctions.admin.plan;shauctions.admin.launch;shauctions.admin.skip
+    description: Administration de SHAuctions (reload, info, enchères et ventes du serveur, annonces bloquées).
+    usage: /shauctions <reload|info|plan|launch|skip|blocked|release>
+    permission: shauctions.admin.reload;shauctions.admin.info;shauctions.admin.plan;shauctions.admin.launch;shauctions.admin.skip;shauctions.admin.blocked;shauctions.admin.release
 
 permissions:
   shauctions.use:
@@ -83,6 +83,8 @@ permissions:
       shauctions.admin.plan: true
       shauctions.admin.launch: true
       shauctions.admin.skip: true
+      shauctions.admin.blocked: true
+      shauctions.admin.release: true
   shauctions.admin.reload:
     description: Recharger config.yml, messages.yml, recherche.yml, objets.yml et les menus (/shauctions reload).
     default: op
@@ -97,6 +99,12 @@ permissions:
     default: op
   shauctions.admin.skip:
     description: Retirer du planning la prochaine enchère ou vente du serveur (/shauctions skip).
+    default: op
+  shauctions.admin.blocked:
+    description: Lister les annonces bloquées par un arrêt au milieu d'une vente ou d'un achat (/shauctions blocked).
+    default: op
+  shauctions.admin.release:
+    description: Débloquer une annonce, ou savoir ce que la base sait d'elle (/shauctions release).
     default: op
   shauctions.recherches.use:
     description: Onglet Recherches de l'HDV (voir, publier, contacter, supprimer les siennes).

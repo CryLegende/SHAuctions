@@ -10,7 +10,6 @@ import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.ExpiredEntry;
 import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.Sale;
 import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.Settlement;
 import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.SettleKind;
-import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.StaleClaim;
 import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO.UncertainCommit;
 import org.Cry_Legende.sHAuctions.economy.EconomyProvider;
 import org.Cry_Legende.sHAuctions.event.AuctionItemCancelledEvent;
@@ -31,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Level;
 
 /**
@@ -56,20 +56,41 @@ public final class SharedFlows {
 
     /** Rendu par {@link #list} quand l'objet n'était plus entièrement dans l'inventaire. */
     public static final long ITEM_NOT_REMOVED = -2;
-    /** Une réservation plus vieille que ce délai est orpheline (serveur arrêté au milieu d'une opération). */
-    private static final long STALE_SECONDS = 600;
 
     private final SHAuctions plugin;
     private final AuctionManager am;
     private final MariaAuctionDAO auctions;
     private final Fils fils;
-    private final Set<Long> staleWarned = ConcurrentHashMap.newKeySet();
+    private final BlockedListings blocked;
+    // Jetons des ventes et des achats en cours : une base en panne les fait durer, leur annonce n'est pas bloquée pour autant
+    private final Set<String> live = ConcurrentHashMap.newKeySet();
 
     public SharedFlows(SHAuctions plugin, AuctionManager am, MariaAuctionDAO auctions) {
         this.plugin = plugin;
         this.am = am;
         this.auctions = auctions;
         this.fils = plugin.getFils();
+        this.blocked = new BlockedListings(plugin, am, auctions, this);
+    }
+
+    BlockedListings blocked() {
+        return blocked;
+    }
+
+    /** Les jetons des ventes et des achats en cours à cet instant. */
+    Set<String> liveTokens() {
+        return Set.copyOf(live);
+    }
+
+    /** Lance une opération avec un jeton neuf, connu de {@link #liveTokens} tant qu'elle n'est pas finie. */
+    private <T> T withToken(Function<String, T> operation) {
+        String token = UUID.randomUUID().toString();
+        live.add(token);
+        try {
+            return operation.apply(token);
+        } finally {
+            live.remove(token);
+        }
     }
 
     private ConfigManager config() {
@@ -99,7 +120,7 @@ public final class SharedFlows {
 
     // ------------------------------------------------------------------ présence
 
-    private static Player local(UUID uuid) {
+    static Player local(UUID uuid) {
         Player player = uuid == null ? null : Bukkit.getPlayer(uuid);
         return player != null && player.isOnline() ? player : null;
     }
@@ -121,7 +142,7 @@ public final class SharedFlows {
     }
 
     /** Une annonce a changé en base : la liste en mémoire la relit (fil de flux). */
-    private void changed(long id) {
+    void changed(long id) {
         plugin.getDatabaseManager().getAuctionCache().reload(id);
     }
 
@@ -136,7 +157,10 @@ public final class SharedFlows {
      * @return l'id de l'annonce, -1 si la base a refusé, {@link #ITEM_NOT_REMOVED} si l'objet n'y était plus
      */
     long list(Player seller, ItemStack itemToSell, double price, long duration, String type) {
-        String token = UUID.randomUUID().toString();
+        return withToken(token -> list(seller, itemToSell, price, duration, type, token));
+    }
+
+    private long list(Player seller, ItemStack itemToSell, double price, long duration, String type, String token) {
         long id = auctions.insertListing(seller.getUniqueId(), seller.getName(), itemToSell, price, duration, type, token);
         if (id == -1) {
             return -1;
@@ -164,8 +188,11 @@ public final class SharedFlows {
             return ITEM_NOT_REMOVED;
         }
         if (!auctions.releaseClaim(id, token)) {
-            // Base injoignable : l'objet est rendu et l'annonce supprimée, à son retour ou par la tâche des échéances
-            fils.principal(() -> am.rescueItem(seller.getUniqueId(), itemToSell, id));
+            // Refusée par la base, ou serveur qui s'arrête sans sa réponse : l'objet est rendu, l'annonce supprimée maintenant ou plus tard
+            fils.principal(() -> {
+                blocked.markReturned(seller.getUniqueId(), id);
+                am.rescueItem(seller.getUniqueId(), itemToSell, id);
+            });
             auctions.deleteClaimed(id, token);
             plugin.getLogger().severe("Listing " + id + " by " + seller.getName() + " could not be published (database); item given back.");
             return -1;
@@ -214,15 +241,19 @@ public final class SharedFlows {
             messages().sendMessage(buyer, "generic_error_occurred", detail("objet-illisible"));
             return;
         }
-        fils.flux(() -> purchaseFlow(buyer, auctionId));
+        double buyerMoney = economy().balance(buyer);
+        double sellerMoney = server ? 0 : economy().balance(Bukkit.getOfflinePlayer(listed.getSellerUuid()));
+        fils.flux(() -> withToken(token -> {
+            purchaseFlow(buyer, auctionId, token, buyerMoney, sellerMoney);
+            return null;
+        }));
     }
 
-    private void purchaseFlow(Player buyer, long auctionId) {
+    private void purchaseFlow(Player buyer, long auctionId, String token, double buyerMoney, double sellerMoney) {
         // 1. Réservation : un seul acheteur l'obtient
-        String token = UUID.randomUUID().toString();
         AuctionItem auction;
         try {
-            auction = auctions.claimForPurchase(auctionId, token);
+            auction = auctions.claimForPurchase(auctionId, token, buyer.getUniqueId(), buyerMoney, sellerMoney);
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Purchase of auction " + auctionId + " by " + buyer.getName() + ": reservation failed", e);
             fils.principal(() -> messages().sendMessage(buyer, "generic_error_occurred", detail("base")));
@@ -272,7 +303,7 @@ public final class SharedFlows {
         boolean sellerNotified = server || sellerOnline;
         Sale sale = new Sale(auctionId, auction.getSellerUuid(), auction.getSellerName(), buyer.getUniqueId(), buyer.getName(), itemName,
             auction.getItemSerialized(), price, AuctionItem.TYPE_SALE, sellerNotified);
-        Boolean finalized = finalizePurchase(auctionId, token, sale);
+        Boolean finalized = finalizePurchase(auctionId, token, sale, false);
         if (Boolean.FALSE.equals(finalized)) {
             // La réservation a disparu sans nous : rien n'est livré, les deux virements sont repris
             fils.principal(() -> {
@@ -286,8 +317,8 @@ public final class SharedFlows {
             return;
         }
         if (finalized == null) {
-            plugin.getLogger().severe("Critical error: auction " + auctionId + " was paid by " + buyer.getName() + " (" + logPrice(price) + ") and is delivered, "
-                + "but the database did not confirm its removal: row stays reserved (claim BUY), delete it and add the sale by hand.");
+            plugin.getLogger().severe("Auction " + auctionId + " was paid by " + buyer.getName() + " (" + logPrice(price) + ") and is delivered, but the "
+                + "database did not confirm its removal: the sale is recorded after the next start (or with /shauctions release " + auctionId + ").");
         }
         changed(auctionId);
 
@@ -296,6 +327,9 @@ public final class SharedFlows {
             am.invalidateDialogs(auctionId);
             if (!Fils.present(buyer)) {
                 return false;
+            }
+            if (finalized == null) {
+                blocked.markDelivered(buyer, auctionId);
             }
             boolean sentToExpired = false;
             if (server) {
@@ -335,13 +369,14 @@ public final class SharedFlows {
     }
 
     /**
+     * @param toExpired l'objet est rangé aussi, dans les invendus de l'acheteur
      * @return vrai si l'annonce est supprimée et la vente écrite, faux si la réservation n'est plus la nôtre (rien
      *         n'a été écrit), null si la base n'a pas pu confirmer
      */
-    private Boolean finalizePurchase(long auctionId, String token, Sale sale) {
+    Boolean finalizePurchase(long auctionId, String token, Sale sale, boolean toExpired) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                boolean done = auctions.finalizePurchase(auctionId, token, sale);
+                boolean done = auctions.finalizePurchase(auctionId, token, sale, toExpired);
                 // au deuxième essai, la réservation a pu partir avec le premier, enregistré juste après la vérification
                 return done || attempt > 0 && Boolean.TRUE.equals(auctions.isGone(auctionId));
             } catch (SQLException e) {
@@ -440,7 +475,7 @@ public final class SharedFlows {
                 return;
             } else {
                 plugin.getLogger().severe("Critical error: bid of " + logPrice(amount) + " by " + bidder.getName() + " on auction " + auctionId
-                    + " not confirmed by the database; money kept. Check shauctions_bids token " + token + " by hand.");
+                    + " not confirmed by the database; money kept. /shauctions release " + auctionId + " lists the recorded bids: refund it if it is missing.");
                 fils.principal(() -> {
                     messages().sendMessage(bidder, "generic_error_occurred", detail("base"));
                     result.accept(false);
@@ -574,7 +609,7 @@ public final class SharedFlows {
             } else {
                 if (gone == null) {
                     plugin.getLogger().severe("Critical error: cancellation of auction " + auctionId + " by " + canceller.getName()
-                        + " not confirmed by the database. Check by hand whether it is still listed.");
+                        + " not confirmed by the database. /shauctions release " + auctionId + " says whether it is still listed.");
                 }
                 fils.principal(() -> messages().sendMessage(canceller, "generic_error_occurred", detail("base")));
                 return;
@@ -653,7 +688,7 @@ public final class SharedFlows {
     // ------------------------------------------------------------------ échéances (fil de flux)
 
     void processExpired() {
-        recoverStaleClaims();
+        blocked.recover();
         List<AuctionItem> expired = auctions.getExpiredAuctions();
         if (expired.isEmpty()) {
             return;
@@ -685,7 +720,7 @@ public final class SharedFlows {
                 } else {
                     if (gone == null) {
                         plugin.getLogger().severe("Critical error: settlement of auction " + candidate.getId() + " not confirmed by the database. "
-                            + "If it is gone from " + "shauctions_auctions, pay the seller and give the item by hand.");
+                            + "If /shauctions release " + candidate.getId() + " says it was sold, pay the seller and give the item by hand.");
                     }
                     continue;
                 }
@@ -792,36 +827,6 @@ public final class SharedFlows {
             ExpiredItem entry = new ExpiredItem(-1, id, row.getSellerUuid(), row.getSellerName(), row.getItemSerialized(), row.getExpireTimestamp(), false);
             Bukkit.getPluginManager().callEvent(new AuctionItemExpiredEvent(snapshot, entry));
         });
-    }
-
-    /**
-     * Réservations orphelines : une mise en vente interrompue est supprimée (l'objet est resté chez le vendeur), un
-     * achat interrompu est signalé une fois pour une vérification à la main (on ne sait pas si l'argent a bougé).
-     */
-    private void recoverStaleClaims() {
-        long olderThan = now() - STALE_SECONDS;
-        List<StaleClaim> stale;
-        try {
-            stale = auctions.staleClaims(olderThan);
-        } catch (SQLException e) {
-            plugin.getLogger().log(Level.WARNING, "Stale reservations could not be read", e);
-            return;
-        }
-        for (StaleClaim claim : stale) {
-            if ("LIST".equals(claim.kind())) {
-                try {
-                    if (auctions.deleteStaleListing(claim.id(), olderThan)) {
-                        plugin.getLogger().warning("Interrupted listing " + claim.id() + " by " + claim.sellerName() + " deleted: it was never published.");
-                    }
-                } catch (SQLException e) {
-                    plugin.getLogger().log(Level.WARNING, "Interrupted listing " + claim.id() + " could not be deleted", e);
-                }
-            } else if (staleWarned.add(claim.id())) {
-                plugin.getLogger().severe("Interrupted purchase of auction " + claim.id() + " (" + claim.sellerName() + ", " + logPrice(claim.price())
-                    + ") reserved since " + claim.claimedAt() + ": check the buyer's and seller's balances, "
-                    + "then delete the row or clear its claim_token by hand.");
-            }
-        }
     }
 
     private static String logPrice(double price) {

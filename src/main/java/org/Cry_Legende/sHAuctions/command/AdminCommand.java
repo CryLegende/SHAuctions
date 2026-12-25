@@ -3,6 +3,7 @@ package org.Cry_Legende.sHAuctions.command;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.database.DatabaseManager;
+import org.Cry_Legende.sHAuctions.manager.BlockedListings;
 import org.Cry_Legende.sHAuctions.manager.PermissionManager;
 import org.Cry_Legende.sHAuctions.serverauction.ServerAuctionSchedule;
 
@@ -15,6 +16,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,11 +25,12 @@ import java.util.logging.Level;
 
 /**
  * /shauctions : administration du plugin, console comprise. Chaque sous-commande a sa permission
- * {@code shauctions.admin.<nom>}. plan, launch et skip gèrent les enchères et ventes du serveur.
+ * {@code shauctions.admin.<nom>}. plan, launch et skip gèrent les enchères et ventes du serveur, blocked et release les annonces
+ * bloquées par un arrêt au milieu d'une vente ou d'un achat.
  */
 public class AdminCommand implements TabExecutor {
 
-    private static final List<String> SUBCOMMANDS = List.of("reload", "info", "plan", "launch", "skip");
+    private static final List<String> SUBCOMMANDS = List.of("reload", "info", "plan", "launch", "skip", "blocked", "release");
 
     private final SHAuctions plugin;
 
@@ -70,10 +73,22 @@ public class AdminCommand implements TabExecutor {
             case "reload" -> plugin.reloadAll(sender);
             case "info" -> info(sender, args);
             case "plan" -> plugin.getServerAuctions().sendPlan(sender);
-            case "launch" -> plugin.getServerAuctions().launchNow(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
+            case "launch" -> plugin.getServerAuctions().launchNow(sender, Arrays.copyOfRange(args, 1, args.length));
+            case "blocked" -> plugin.getAuctionManager().blockedListings().list(sender);
+            case "release" -> release(sender, args);
             default -> plugin.getServerAuctions().skipNext(sender, args.length > 1 ? args[1] : null);
         }
         return true;
+    }
+
+    /** /shauctions release <numéro> [relist|sold|pay] : débloque une annonce, ou dit ce qu'il faut vérifier avant de choisir. */
+    private void release(CommandSender sender, String[] args) {
+        BlockedListings.Choice choice = args.length > 2 ? BlockedListings.Choice.of(args[2]) : null;
+        if (args.length < 2 || !args[1].matches("\\d{1,18}") || args.length > 2 && choice == null) {
+            plugin.getMessageManager().sendMessage(sender, "release.usage");
+            return;
+        }
+        plugin.getAuctionManager().blockedListings().release(sender, Long.parseLong(args[1]), choice);
     }
 
     /** /shauctions info <joueur> : ventes, enchères et invendus du joueur, avec ses limites s'il est connecté. */
@@ -171,6 +186,12 @@ public class AdminCommand implements TabExecutor {
         if (args.length == 2 && args[0].equalsIgnoreCase("skip") && can(sender, "skip")) {
             String start = args[1].toLowerCase(Locale.ROOT);
             return List.of("enchere", "vente").stream().filter(kind -> kind.startsWith(start)).toList();
+        }
+        if (args[0].equalsIgnoreCase("release") && can(sender, "release") && (args.length == 2 || args.length == 3)) {
+            String start = args[args.length - 1].toLowerCase(Locale.ROOT);
+            List<String> proposed = args.length == 2 ? plugin.getAuctionManager().blockedListings().seen()
+                : Arrays.stream(BlockedListings.Choice.values()).map(BlockedListings.Choice::id).toList();
+            return proposed.stream().filter(value -> value.startsWith(start)).toList();
         }
         return List.of();
     }

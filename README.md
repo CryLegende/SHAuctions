@@ -23,7 +23,7 @@ Hôtel des ventes (/hdv) : ventes directes et enchères, invendus, historique et
 - **Repli sur le chat** : les clients plus anciens (ViaVersion donne leur version), `dialogues.actif: false` ou une API de dialogues absente gardent la saisie par chat.
 - **Saisie au chat** : une mise refusée (trop basse, solde insuffisant, course perdue) ne ferme pas l'attente : le message d'erreur habituel s'affiche, puis le plugin redemande un montant (`bid_retry_prompt`), si bien que le montant retapé ne part pas dans le chat public. L'attente ne se termine que sur une mise acceptée, `annuler`, l'expiration (60 s depuis la dernière tentative) ou une enchère devenue indisponible. `NaN`, `Infinity`, `0` et les négatifs sont refusés comme un montant invalide. La saisie est prise avant les autres plugins de chat (mute, chat d'île, régions, SHChatControl) : le montant tapé n'est jamais diffusé ni avalé par eux.
 
-Les mises en vente, achats, mises, enchères remportées, retraits et annulations du staff sont écrits dans les fichiers `mises-en-vente`, `achats`, `encheres`, `retraits` et `staff` de SHLogs (`plugins/SHLogs/SHAuctions/`) ; les enchères et ventes du serveur dans `encheres-serveur` et `ventes-serveur`.
+Les mises en vente, achats, mises, enchères remportées, retraits et annulations du staff sont écrits dans les fichiers `mises-en-vente`, `achats`, `encheres`, `retraits` et `staff` de SHLogs (`plugins/SHLogs/SHAuctions/`) ; les enchères et ventes du serveur dans `encheres-serveur` et `ventes-serveur`, les annonces débloquées dans `staff`.
 
 Utilisé sur : **Opale**.
 
@@ -55,8 +55,8 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 - **Mise** : l'argent est mis de côté, puis une transaction verrouille l'enchère (`SELECT ... FOR UPDATE`), revérifie toutes les règles (échéance, vendeur, meilleur enchérisseur, minimum, anti-snipe) et rend l'enchérisseur qu'elle remplace : c'est lui qui est remboursé, une fois. Chaque mise prise laisse une ligne dans `shauctions_bids`.
 - **Annulation et échéance** : transaction qui verrouille, supprime et range l'objet ; le remboursement et le paiement du vendeur se calculent sur la ligne verrouillée. La fin des annonces est surveillée chaque seconde, en mémoire, et réglée dès qu'elle tombe ; un passage complet (purge des vieux invendus et relecture des annonces en mémoire comprises) a lieu au moins toutes les `tasks.expiration_check_interval_seconds`.
 - **Mise en vente** : l'annonce est écrite réservée (invisible) et ne devient visible qu'une fois l'objet retiré de l'inventaire ; un vendeur parti entre-temps garde son objet.
-- **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée après 10 minutes (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est) ; un achat interrompu est signalé une fois dans la console pour une vérification à la main. L'inventaire du vendeur, de l'acheteur ou du gagnant est écrit dès qu'un objet en sort ou y entre : il s'accorde toujours avec la base.
-- **Base lente ou coupée** : une écriture qui bouge un objet ou de l'argent attend sa réponse jusqu'à dix minutes, sans gêner le serveur (`base-de-donnees.delai-ms` ne limite que la connexion et les lectures). Si la connexion se coupe au milieu, le plugin attend son retour et lui demande ce qu'elle a fait avant de rendre un objet, un montant ou une annonce : rien n'est doublé, perdu ni bloqué.
+- **Opération interrompue** (serveur arrêté brutalement au milieu) : une mise en vente jamais publiée est supprimée peu après le démarrage (l'inventaire du vendeur est revenu à sa dernière sauvegarde, l'objet y est). Un achat est rejugé au démarrage, avant que quelqu'un ne joue : la réservation garde l'acheteur et l'argent des deux joueurs avant l'achat. Rien n'a bougé : l'annonce revient en vente. Acheteur débité et vendeur payé : la vente est enregistrée, l'objet attend l'acheteur dans ses invendus. Acheteur débité seulement : pareil, et le vendeur est payé. Des comptes qui ne tombent pas juste ne décident rien : la console le signale et l'annonce attend `/shauctions release`. L'inventaire du vendeur, de l'acheteur ou du gagnant est écrit dès qu'un objet en sort ou y entre : il s'accorde toujours avec la base.
+- **Base lente ou coupée** : une écriture qui bouge un objet ou de l'argent attend sa réponse aussi longtemps qu'il le faut, sans gêner le serveur (`base-de-donnees.delai-ms` ne limite que la connexion et les lectures). Si la connexion se coupe au milieu, le plugin attend son retour et lui demande ce qu'elle a fait avant de rendre un objet, un montant ou une annonce : rien n'est doublé, perdu ni bloqué. À l'arrêt du serveur, elle n'est attendue que dix secondes : un objet rendu ou livré sans sa réponse est noté sur le joueur, dans la même sauvegarde, et la base est mise d'accord au démarrage suivant.
 
 ## Ventes pendant l'absence
 
@@ -78,6 +78,8 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 | `/shauctions plan` | — | Planning de la semaine des enchères et ventes du serveur : date, type, durée, état (prévue, lancée et lot, retirée, manquée). | `shauctions.admin.plan` |
 | `/shauctions launch [vente] <lot\|random> [durée]` | — | Lance tout de suite une enchère du serveur (une vente avec `vente`) sur ce lot, hors planning (durée : `2m`, `1h30m`, `3` = 3 h ; sans durée, tirée dans `duree-minutes` de la section). | `shauctions.admin.launch` |
 | `/shauctions skip [enchere\|vente]` | — | Retire du planning la prochaine enchère ou vente du serveur prévue (la prochaine des deux sans précision). | `shauctions.admin.skip` |
+| `/shauctions blocked` | — | Annonces bloquées, avec leur numéro et la raison : le serveur s'est coupé au milieu d'une vente ou d'un achat, elles ne se voient plus dans `/hdv`. | `shauctions.admin.blocked` |
+| `/shauctions release <numéro> [relist\|sold\|pay]` | — | Demande à la base ce qui est arrivé à une annonce. Bloquée, elle est débloquée si c'est sûr. Dans le doute rien n'est fait : la réponse donne l'argent des deux joueurs avant l'achat et les suites possibles, `relist` (remise en vente), `sold` (vente conclue, objet dans les invendus de l'acheteur) ou `pay` (pareil, et le vendeur est payé). | `shauctions.admin.release` |
 
 `/shauctions` marche aussi depuis la console. `/hdv reload` est aussi accepté et fait la même chose que `/shauctions reload`. Sans argument, `/shauctions` rappelle les sous-commandes que l'on a le droit d'utiliser.
 
@@ -107,6 +109,8 @@ Chaque jour, le serveur met lui-même des lots aux enchères (page Enchères, se
 | `shauctions.admin.plan` | `/shauctions plan`. | `op` |
 | `shauctions.admin.launch` | `/shauctions launch`. | `op` |
 | `shauctions.admin.skip` | `/shauctions skip`. | `op` |
+| `shauctions.admin.blocked` | `/shauctions blocked`. | `op` |
+| `shauctions.admin.release` | `/shauctions release`. | `op` |
 
 Paliers (nœuds construits à partir d'un nombre, non déclarés) :
 
@@ -147,7 +151,7 @@ Java 25 et Maven :
 mvn clean package
 ```
 
-Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces et tri par prix, recherche dans l'historique, objets comparés (vrais objets du serveur), enchères suivies, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
+Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces et tri par prix, recherche dans l'historique, objets comparés (vrais objets du serveur), enchères suivies, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois, annonce débloquée une fois). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
 
 ---
 

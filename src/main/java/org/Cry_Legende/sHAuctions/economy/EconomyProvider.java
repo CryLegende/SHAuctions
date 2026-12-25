@@ -56,6 +56,11 @@ public class EconomyProvider {
         return economy.has(player, amount);
     }
 
+    /** Argent d'un joueur, connecté ou non (0 sans économie). */
+    public double balance(OfflinePlayer player) {
+        return isEconomyReady() ? economy.getBalance(player) : 0;
+    }
+
     /** Retire de l'argent à un joueur, connecté ou non. Vrai si c'est fait. */
     public boolean withdraw(OfflinePlayer player, double amount) {
         if (!isEconomyReady()) {

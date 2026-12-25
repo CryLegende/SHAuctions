@@ -26,7 +26,7 @@
 #    un dialogue (clients 1.21.6+, voir « dialogues » plus bas) ou, pour les clients plus anciens, dans le chat.
 #    Annulation staff : clic droit sur l'item dans le GUI, puis raison saisie de la même façon.
 #    Suivre une enchère : clic droit sur l'item, Maj + clic droit pour le staff (voir « encheres-suivies » plus bas).
-#    Aucun identifiant d'enchère n'est jamais affiché aux joueurs ni au staff.)
+#    Aucun numéro d'annonce n'est jamais affiché aux joueurs.)
 #
 #  ADMINISTRATION  (racine /shauctions, console comprise ; pas d'alias)
 #  ----------------------------------------------------------------------------
@@ -46,6 +46,12 @@
 #   /shauctions skip [enchere|vente]
 #                                Retire du planning la prochaine enchère ou vente du serveur prévue (la prochaine
 #                                des deux sans précision).
+#   /shauctions blocked          Annonces bloquées, avec leur numéro et la raison : le serveur s'est coupé au milieu
+#                                d'une vente ou d'un achat, elles ne se voient plus dans /hdv.
+#   /shauctions release <numéro> [relist|sold|pay]
+#                                Dit ce que la base sait d'une annonce, et la débloque si c'est sûr. Dans le doute rien n'est
+#                                fait : la réponse donne l'argent des deux joueurs avant l'achat et les suites possibles
+#                                (relist : remise en vente, sold : vente conclue, pay : vente conclue et vendeur payé).
 #
 #  PERMISSIONS
 #  ----------------------------------------------------------------------------
@@ -72,6 +78,8 @@
 #     shauctions.admin.plan       /shauctions plan                       [op]
 #     shauctions.admin.launch     /shauctions launch                     [op]
 #     shauctions.admin.skip       /shauctions skip                       [op]
+#     shauctions.admin.blocked    /shauctions blocked                    [op]
+#     shauctions.admin.release    /shauctions release                    [op]
 #
 #   Limites NUMÉRIQUES (la valeur la plus élevée l'emporte ; sinon la valeur
 #   par défaut de config.yml est utilisée) :
@@ -102,7 +110,7 @@ base-de-donnees:
   utilisateur: Serveur
   mot-de-passe: CHANGE_ME
   # Délai maximal de connexion à la base, et de réponse à une lecture, en millisecondes. Une vente, un achat, une mise ou un retrait en
-  # cours attend sa réponse jusqu'à dix minutes : elle seule sait si c'est fait.
+  # cours attend sa réponse aussi longtemps qu'il le faut : elle seule sait si c'est fait.
   delai-ms: 3000
 
 # Économie (via Vault)
@@ -580,3 +588,8 @@ logs:
   staff:
     file: "staff"
     format: "%staff% -> annule l'annonce de %seller% (%amount% x %item%, raison : %reason%)"
+  # Annonce bloquée reprise par le staff (/shauctions release), même quand il n'a rien pu faire.
+  # Variables : %staff%, %id%, %seller%, %buyer%, %amount%, %item%, %price%, %result%.
+  deblocages:
+    file: "staff"
+    format: "%staff% -> annonce bloquée %id% de %seller% (%amount% x %item%, prix %price%, acheteur %buyer%) : %result%"

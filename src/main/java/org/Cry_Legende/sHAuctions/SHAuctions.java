@@ -139,6 +139,7 @@ public class SHAuctions extends JavaPlugin {
         wantedManager = new org.Cry_Legende.sHAuctions.wanted.WantedManager(this);
         serverAuctions = new ServerAuctionManager(this);
         auctionManager.setShared(new SharedFlows(this, auctionManager, databaseManager.getSharedAuctions()));
+        auctionManager.blockedListings().weigh();
 
         try {
             if (getCommand("hdv") != null) {
