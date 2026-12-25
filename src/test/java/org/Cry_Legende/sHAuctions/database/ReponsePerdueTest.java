@@ -189,10 +189,10 @@ class ReponsePerdueTest {
     void uneAnnonceNeRestePasReserveePourRien() throws Exception {
         long id = vente(null);
         perdre("claim_kind = 'BUY'", 1, true);
-        assertThrows(SQLException.class, () -> auctions.claimForPurchase(id, A, ACHETEUR, 1000, 0));
+        assertThrows(SQLException.class, () -> auctions.claimForPurchase(id, A, ACHETEUR, 1000));
         assertEquals(1, compte("claim_token = '" + A + "'"));
         assertTrue(auctions.releaseClaim(id, A));
-        assertNotNull(auctions.claimForPurchase(id, B, ACHETEUR, 1000, 0));
+        assertNotNull(auctions.claimForPurchase(id, B, ACHETEUR, 1000));
     }
 
     /** Mise en vente : l'annonce publiée sans réponse est bien en vente, l'objet ne doit pas être rendu en plus. */
@@ -221,7 +221,7 @@ class ReponsePerdueTest {
     void unePerteApresLaValidationNestPasUnEchec() throws Exception {
         long id = vente(null);
         perdueApresValidation = true;
-        assertNotNull(auctions.cancel(id, null));
+        assertNotNull(auctions.cancel(id, null, A, "Objet"));
         assertEquals(0, compte("id = " + id));
     }
 

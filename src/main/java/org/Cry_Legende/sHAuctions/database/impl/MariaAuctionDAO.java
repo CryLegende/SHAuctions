@@ -3,6 +3,7 @@ package org.Cry_Legende.sHAuctions.database.impl;
 import org.Cry_Legende.sHAuctions.database.SharedDatabase;
 import org.Cry_Legende.sHAuctions.database.dao.AuctionDAO;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
+import org.Cry_Legende.sHAuctions.model.Owed;
 import org.Cry_Legende.sHAuctions.util.SerializationUtil;
 import org.bukkit.inventory.ItemStack;
 
@@ -34,7 +35,7 @@ public class MariaAuctionDAO implements AuctionDAO {
     private static final String T = SharedDatabase.AUCTIONS;
     private static final String COLUMNS = "id, seller_uuid, seller_name, item_serialized, price, list_timestamp, expire_timestamp, type, "
         + "highest_bid, highest_bidder_uuid, highest_bidder_name";
-    private static final String CLAIM = "claim_token, claim_kind, claimed_by, claimed_at, buyer_money, seller_money";
+    private static final String CLAIM = "claim_token, claim_kind, claimed_by, claimed_at, buyer_money";
     private static final String VISIBLE = "claim_token IS NULL";
 
     private final SharedDatabase db;
@@ -275,24 +276,21 @@ public class MariaAuctionDAO implements AuctionDAO {
      * Réserve une vente directe pour un achat : un seul acheteur y parvient. L'annonce rendue est celle qui a été
      * réservée (relue par le jeton). Une erreur ne dit pas si la réservation a été prise : la rendre par {@link #releaseClaim}.
      *
-     * @param buyer       gardé avec la réservation, comme l'argent des deux joueurs : si le serveur se coupe au milieu, la base dit à qui
-     *                    était l'achat et permet de savoir s'il a été payé ({@link Claim})
-     * @param buyerMoney  argent de l'acheteur avant de payer
-     * @param sellerMoney argent du vendeur avant d'être payé
+     * @param buyer      gardé avec la réservation : si le serveur se coupe au milieu, la base dit à qui était l'achat ({@link Claim})
+     * @param buyerMoney argent de l'acheteur avant de payer : il dira s'il a payé
      * @return l'annonce réservée, ou null si elle n'est plus en vente (achetée, retirée, expirée, déjà réservée)
      */
-    public AuctionItem claimForPurchase(long id, String token, UUID buyer, double buyerMoney, double sellerMoney) throws SQLException {
+    public AuctionItem claimForPurchase(long id, String token, UUID buyer, double buyerMoney) throws SQLException {
         long now = now();
         try (Connection c = db.getWriteConnection()) {
             try (PreparedStatement ps = c.prepareStatement("UPDATE " + T + " SET claim_token = ?, claim_kind = 'BUY', claimed_by = ?, claimed_at = ?, "
-                + "buyer_money = ?, seller_money = ? WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
+                + "buyer_money = ? WHERE id = ? AND type = 'SALE' AND " + VISIBLE + " AND expire_timestamp > ?")) {
                 ps.setString(1, token);
                 ps.setString(2, buyer.toString().replace("-", ""));
                 ps.setLong(3, now);
                 ps.setDouble(4, buyerMoney);
-                ps.setDouble(5, sellerMoney);
-                ps.setLong(6, id);
-                ps.setLong(7, now);
+                ps.setLong(5, id);
+                ps.setLong(6, now);
                 if (ps.executeUpdate() == 0) {
                     return null;
                 }
@@ -308,12 +306,13 @@ public class MariaAuctionDAO implements AuctionDAO {
     }
 
     /**
-     * Termine un achat réservé : l'annonce est supprimée et la vente enregistrée dans la même transaction.
+     * Termine un achat réservé : l'annonce est supprimée, la vente enregistrée et le prix dû au vendeur écrit dans la même transaction.
      *
      * @param toExpired l'objet est rangé aussi, dans les invendus de l'acheteur
+     * @param due       ce que l'HDV doit au vendeur, ou null
      * @return faux si l'annonce n'est plus réservée par ce jeton (rien n'est écrit)
      */
-    public boolean finalizePurchase(long id, String token, Sale sale, boolean toExpired) throws SQLException {
+    public boolean finalizePurchase(long id, String token, Sale sale, boolean toExpired, Owed due) throws SQLException {
         try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
@@ -329,6 +328,7 @@ public class MariaAuctionDAO implements AuctionDAO {
                 if (toExpired) {
                     insertExpired(c, id, sale.buyerUuid(), sale.buyerName(), sale.itemSerialized(), now(), null);
                 }
+                MariaOwedDAO.insert(c, due);
                 commit(c, Boolean.TRUE);
                 return true;
             } catch (SQLException | RuntimeException e) {
@@ -354,11 +354,13 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /**
      * Place une mise dans une transaction : la ligne est verrouillée, toutes les règles sont revérifiées sur son état
-     * réel, puis la mise remplace l'ancienne. L'enchérisseur remplacé est celui de la ligne verrouillée : chaque mise
-     * déjà payée est remboursée une fois, et une seule.
+     * réel, puis la mise remplace l'ancienne. L'enchérisseur remplacé est celui de la ligne verrouillée : sa mise est écrite comme due,
+     * sous la référence {@code token}, donc rendue une fois et une seule.
+     *
+     * @param item nom de l'objet, gardé avec la mise à rendre
      */
     public BidOutcome placeBid(long id, UUID bidder, String bidderName, double amount, double minIncrement,
-                               long antiSnipeWindow, long antiSnipeExtension, String token) throws SQLException {
+                               long antiSnipeWindow, long antiSnipeExtension, String token, String item) throws SQLException {
         try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
@@ -419,6 +421,7 @@ public class MariaAuctionDAO implements AuctionDAO {
                     ps.setLong(9, now);
                     ps.executeUpdate();
                 }
+                MariaOwedDAO.insert(c, Owed.toBidder(row, token, item));
                 BidOutcome outcome = new BidOutcome(BidStatus.OK, row, hadBid ? row.getHighestBidderUuid() : null,
                     hadBid ? row.getHighestBidderName() : null, hadBid ? row.getHighestBid() : 0, extended, min);
                 commit(c, outcome);
@@ -480,12 +483,14 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /**
      * Retire une annonce encore en cours (non réservée, non échue) dans une transaction. Si {@code toExpired} n'est
-     * pas null, l'objet est rangé dans les invendus du vendeur dans la même transaction.
+     * pas null, l'objet est rangé dans les invendus du vendeur dans la même transaction. La meilleure mise est écrite comme due à son
+     * enchérisseur, sous la référence {@code ref}.
      *
+     * @param item nom de l'objet, gardé avec la mise à rendre
      * @return l'annonce telle qu'elle était au moment du retrait (meilleur enchérisseur à rembourser compris),
      *         ou null si elle n'était plus disponible
      */
-    public AuctionItem cancel(long id, ExpiredEntry toExpired) throws SQLException {
+    public AuctionItem cancel(long id, ExpiredEntry toExpired, String ref, String item) throws SQLException {
         try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
             try {
@@ -498,6 +503,7 @@ public class MariaAuctionDAO implements AuctionDAO {
                 if (toExpired != null) {
                     insertExpired(c, id, row.getSellerUuid(), row.getSellerName(), row.getItemSerialized(), toExpired.timestamp(), toExpired.reason());
                 }
+                MariaOwedDAO.insert(c, Owed.toBidder(row, ref, item));
                 commit(c, row);
                 return row;
             } catch (SQLException | RuntimeException e) {
@@ -521,17 +527,18 @@ public class MariaAuctionDAO implements AuctionDAO {
 
     /**
      * Règle une annonce échue dans une transaction : enchère gagnée (annonce supprimée, vente enregistrée, objet
-     * rangé dans les invendus du gagnant s'il ne peut pas le recevoir tout de suite) ou invendu (annonce supprimée,
+     * rangé dans les invendus du gagnant s'il ne peut pas le recevoir tout de suite, prix dû au vendeur) ou invendu (annonce supprimée,
      * objet rangé dans les invendus du vendeur). Une annonce prolongée entre-temps par l'anti-snipe ou réservée n'est pas
      * touchée.
      *
      * @param giveDirectly   le gagnant peut-il recevoir l'objet tout de suite ?
      * @param sellerNotified le vendeur sera-t-il prévenu en direct (connecté) ?
      * @param itemName       nom de l'objet pour l'historique
+     * @param ref            référence du prix dû au vendeur
      * @return le règlement, ou null si l'annonce n'est plus à régler
      */
-    public Settlement settle(long id, Predicate<UUID> giveDirectly, Predicate<UUID> sellerNotified,
-                             Function<AuctionItem, String> itemName) throws SQLException {
+    public Settlement settle(long id, Predicate<UUID> giveDirectly, Predicate<UUID> sellerNotified, Function<AuctionItem, String> itemName,
+                             String ref) throws SQLException {
         long now = now();
         try (Connection c = db.getWriteConnection()) {
             c.setAutoCommit(false);
@@ -545,9 +552,11 @@ public class MariaAuctionDAO implements AuctionDAO {
                 Settlement result;
                 if (row.isBid() && row.hasBid() && row.getHighestBidderUuid() != null) {
                     UUID winner = row.getHighestBidderUuid();
+                    String item = itemName.apply(row);
                     insertSale(c, new Sale(id, row.getSellerUuid(), row.getSellerName(), winner, row.getHighestBidderName(),
-                        itemName.apply(row), row.getItemSerialized(), row.getHighestBid(), AuctionItem.TYPE_BID,
+                        item, row.getItemSerialized(), row.getHighestBid(), AuctionItem.TYPE_BID,
                         sellerNotified.test(row.getSellerUuid())));
+                    MariaOwedDAO.insert(c, Owed.toSeller(row, row.getHighestBid(), ref, item));
                     boolean toExpired = !giveDirectly.test(winner);
                     if (toExpired) {
                         insertExpired(c, id, winner, row.getHighestBidderName() != null ? row.getHighestBidderName() : "?",
@@ -575,13 +584,12 @@ public class MariaAuctionDAO implements AuctionDAO {
     /**
      * Réservation posée sur une annonce.
      *
-     * @param kind        LIST (mise en vente) ou BUY (achat)
-     * @param buyer       qui achète, ou null si la base ne le dit pas
-     * @param since       depuis quand, en secondes
-     * @param buyerMoney  argent de l'acheteur avant de payer, ou null si la base ne le dit pas
-     * @param sellerMoney argent du vendeur avant d'être payé, ou null
+     * @param kind       LIST (mise en vente) ou BUY (achat)
+     * @param buyer      qui achète, ou null si la base ne le dit pas
+     * @param since      depuis quand, en secondes
+     * @param buyerMoney argent de l'acheteur avant de payer, ou null si la base ne le dit pas
      */
-    public record Claim(String token, String kind, UUID buyer, long since, Double buyerMoney, Double sellerMoney) {
+    public record Claim(String token, String kind, UUID buyer, long since, Double buyerMoney) {
     }
 
     /** Annonce réservée : une opération est en cours, ou le serveur s'est coupé au milieu. */
@@ -666,12 +674,9 @@ public class MariaAuctionDAO implements AuctionDAO {
         String by = rs.getString("claimed_by");
         UUID buyer = by != null && by.length() == 32
             ? new UUID(Long.parseUnsignedLong(by, 0, 16, 16), Long.parseUnsignedLong(by, 16, 32, 16)) : null;
-        return new Claim(token, rs.getString("claim_kind"), buyer, rs.getLong("claimed_at"), money(rs, "buyer_money"), money(rs, "seller_money"));
-    }
-
-    private static Double money(ResultSet rs, String column) throws SQLException {
-        double amount = rs.getDouble(column);
-        return rs.wasNull() ? null : amount;
+        double money = rs.getDouble("buyer_money");
+        Double buyerMoney = rs.wasNull() ? null : money;
+        return new Claim(token, rs.getString("claim_kind"), buyer, rs.getLong("claimed_at"), buyerMoney);
     }
 
     // ------------------------------------------------------------------ écritures internes

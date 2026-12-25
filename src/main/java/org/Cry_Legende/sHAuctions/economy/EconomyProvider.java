@@ -56,9 +56,14 @@ public class EconomyProvider {
         return economy.has(player, amount);
     }
 
-    /** Argent d'un joueur, connecté ou non (0 sans économie). */
+    /** L'économie peut-elle verser de l'argent à ce joueur ? Non s'il n'y a jamais eu de compte. */
+    public boolean knows(OfflinePlayer player) {
+        return isEconomyReady() && economy.hasAccount(player);
+    }
+
+    /** Argent d'un joueur que l'économie connaît ({@link #knows}) : demander celui d'un inconnu lui ouvrirait un compte. */
     public double balance(OfflinePlayer player) {
-        return isEconomyReady() ? economy.getBalance(player) : 0;
+        return economy.getBalance(player);
     }
 
     /** Retire de l'argent à un joueur, connecté ou non. Vrai si c'est fait. */

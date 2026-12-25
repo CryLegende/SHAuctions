@@ -17,9 +17,9 @@ import org.Cry_Legende.sHAuctions.event.AuctionItemExpiredEvent;
 import org.Cry_Legende.sHAuctions.event.AuctionItemPurchasedEvent;
 import org.Cry_Legende.sHAuctions.model.AuctionItem;
 import org.Cry_Legende.sHAuctions.model.ExpiredItem;
+import org.Cry_Legende.sHAuctions.model.Owed;
 import org.Cry_Legende.sHAuctions.util.Fils;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -37,13 +37,15 @@ import java.util.logging.Level;
  * Les opérations de l'HDV : c'est la base MariaDB qui décide.
  *
  * <ul>
- *   <li><b>Achat</b> : l'annonce est d'abord réservée (UPDATE conditionnel, un seul acheteur
- *   gagne), puis l'acheteur paie, le vendeur est payé, et l'annonce est supprimée avec l'écriture de la vente dans une
- *   seule transaction. Un achat qui échoue en route rend l'argent et libère la réservation.</li>
+ *   <li><b>Achat</b> : l'annonce est d'abord réservée (UPDATE conditionnel, un seul acheteur gagne), puis l'acheteur paie, et
+ *   l'annonce est supprimée avec l'écriture de la vente dans une seule transaction. Un achat qui échoue en route rend l'argent et libère
+ *   la réservation.</li>
  *   <li><b>Mise</b> : l'argent est mis de côté, puis une transaction verrouille l'enchère, revérifie tout et rend
  *   l'enchérisseur qu'elle remplace : c'est lui, et lui seul, qui est remboursé.</li>
  *   <li><b>Annulation</b> et <b>échéance</b> : transaction qui verrouille, supprime et range l'objet ; le
  *   remboursement ou le paiement se calcule sur la ligne verrouillée.</li>
+ *   <li><b>Argent dû</b> (vendeur à payer, mise à rendre) : écrit dans la même transaction, versé juste après ({@link OwedMoney}). Un
+ *   versement refusé ou un arrêt brutal ne le perd pas.</li>
  *   <li><b>Avis</b> : les avis (surenchère, vente, enchère gagnée, annulation) sont envoyés au joueur
  *   concerné ; les menus ouverts se rafraîchissent.</li>
  * </ul>
@@ -62,6 +64,7 @@ public final class SharedFlows {
     private final MariaAuctionDAO auctions;
     private final Fils fils;
     private final BlockedListings blocked;
+    private final OwedMoney owed;
     // Jetons des ventes et des achats en cours : une base en panne les fait durer, leur annonce n'est pas bloquée pour autant
     private final Set<String> live = ConcurrentHashMap.newKeySet();
 
@@ -70,11 +73,16 @@ public final class SharedFlows {
         this.am = am;
         this.auctions = auctions;
         this.fils = plugin.getFils();
-        this.blocked = new BlockedListings(plugin, am, auctions, this);
+        this.owed = new OwedMoney(plugin, am, plugin.getDatabaseManager().getOwed(), this);
+        this.blocked = new BlockedListings(plugin, am, auctions, this, owed);
     }
 
     BlockedListings blocked() {
         return blocked;
+    }
+
+    OwedMoney owed() {
+        return owed;
     }
 
     /** Les jetons des ventes et des achats en cours à cet instant. */
@@ -83,7 +91,7 @@ public final class SharedFlows {
     }
 
     /** Lance une opération avec un jeton neuf, connu de {@link #liveTokens} tant qu'elle n'est pas finie. */
-    private <T> T withToken(Function<String, T> operation) {
+    <T> T withToken(Function<String, T> operation) {
         String token = UUID.randomUUID().toString();
         live.add(token);
         try {
@@ -242,18 +250,17 @@ public final class SharedFlows {
             return;
         }
         double buyerMoney = economy().balance(buyer);
-        double sellerMoney = server ? 0 : economy().balance(Bukkit.getOfflinePlayer(listed.getSellerUuid()));
         fils.flux(() -> withToken(token -> {
-            purchaseFlow(buyer, auctionId, token, buyerMoney, sellerMoney);
+            purchaseFlow(buyer, auctionId, token, buyerMoney);
             return null;
         }));
     }
 
-    private void purchaseFlow(Player buyer, long auctionId, String token, double buyerMoney, double sellerMoney) {
+    private void purchaseFlow(Player buyer, long auctionId, String token, double buyerMoney) {
         // 1. Réservation : un seul acheteur l'obtient
         AuctionItem auction;
         try {
-            auction = auctions.claimForPurchase(auctionId, token, buyer.getUniqueId(), buyerMoney, sellerMoney);
+            auction = auctions.claimForPurchase(auctionId, token, buyer.getUniqueId(), buyerMoney);
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Purchase of auction " + auctionId + " by " + buyer.getName() + ": reservation failed", e);
             fils.principal(() -> messages().sendMessage(buyer, "generic_error_occurred", detail("base")));
@@ -274,21 +281,13 @@ public final class SharedFlows {
             return;
         }
 
-        // 2. Argent (fil principal) : l'acheteur paie, le vendeur est payé ; un échec rend tout et libère la réservation
-        OfflinePlayer seller = Bukkit.getOfflinePlayer(auction.getSellerUuid());
+        // 2. L'acheteur paie (fil principal) ; un refus libère la réservation
         Boolean sellerOnline = fils.principal(() -> {
             if (!Fils.present(buyer)) {
                 return null;
             }
             if (!economy().withdraw(buyer, price)) {
                 messages().sendMessage(buyer, "generic_error_occurred", detail("retrait"));
-                return null;
-            }
-            if (!server && !economy().deposit(seller, price)) {
-                economy().deposit(buyer, price);
-                plugin.getLogger().severe("Critical error: Failed to deposit money to seller " + auction.getSellerName() + " (UUID: " + auction.getSellerUuid()
-                    + ") for auction " + auctionId + ". Buyer " + buyer.getName() + " was refunded.");
-                messages().sendMessage(buyer, "generic_error_occurred", detail("versement"));
                 return null;
             }
             return local(auction.getSellerUuid()) != null;
@@ -298,22 +297,17 @@ public final class SharedFlows {
             return;
         }
 
-        // 3. Annonce supprimée et vente écrite ensemble
+        // 3. Annonce supprimée, vente et prix dû au vendeur écrits ensemble
         String itemName = am.getItemNameForMessage(item);
         boolean sellerNotified = server || sellerOnline;
         Sale sale = new Sale(auctionId, auction.getSellerUuid(), auction.getSellerName(), buyer.getUniqueId(), buyer.getName(), itemName,
             auction.getItemSerialized(), price, AuctionItem.TYPE_SALE, sellerNotified);
-        Boolean finalized = finalizePurchase(auctionId, token, sale, false);
+        Owed due = Owed.toSeller(auction, price, token, itemName);
+        Boolean finalized = finalizePurchase(auctionId, token, sale, false, due);
         if (Boolean.FALSE.equals(finalized)) {
-            // La réservation a disparu sans nous : rien n'est livré, les deux virements sont repris
-            fils.principal(() -> {
-                if (!server && !economy().withdraw(seller, price)) {
-                    plugin.getLogger().severe("Critical error: auction " + auctionId + " lost its reservation and " + economy().formatCurrency(price)
-                        + " could not be taken back from seller " + auction.getSellerUuid() + ". Manual check needed.");
-                }
-                economy().deposit(buyer, price);
-                messages().sendMessage(buyer, "item_not_found");
-            });
+            // La réservation a disparu sans nous : rien n'est livré, l'acheteur est remboursé
+            owed.refund(buyer, price, auctionId, Owed.Reason.PURCHASE, itemName);
+            fils.principal(() -> messages().sendMessage(buyer, "item_not_found"));
             return;
         }
         if (finalized == null) {
@@ -322,11 +316,11 @@ public final class SharedFlows {
         }
         changed(auctionId);
 
-        // 4. Livraison et avis (fil principal) ; un acheteur parti entre-temps reçoit l'objet dans ses invendus
-        boolean delivered = fils.principal(() -> {
+        // 4. Livraison et avis (fil principal) ; un acheteur parti entre-temps (null) reçoit l'objet dans ses invendus
+        Boolean delivered = fils.principal(() -> {
             am.invalidateDialogs(auctionId);
             if (!Fils.present(buyer)) {
-                return false;
+                return null;
             }
             if (finalized == null) {
                 blocked.markDelivered(buyer, auctionId);
@@ -358,25 +352,34 @@ public final class SharedFlows {
                 plugin.getLogger().info(String.format("ACHAT: %s a acheté %d x %s de %s pour %s. (ID Enchère: %d)", buyer.getName(), item.getAmount(),
                     itemName, auction.getSellerName(), economy().formatCurrency(price), auctionId));
             }
-            AuctionItem snapshot = new AuctionItem(auctionId, auction.getSellerUuid(), auction.getSellerName(), item.clone(), price,
-                auction.getListTimestamp(), auction.getExpireTimestamp());
-            Bukkit.getPluginManager().callEvent(new AuctionItemPurchasedEvent(snapshot, buyer));
             return !sentToExpired;
         });
-        if (!delivered) {
+        if (!Boolean.TRUE.equals(delivered)) {
             toExpired(auctionId, buyer.getUniqueId(), buyer.getName(), item);
+        }
+
+        // 5. Le vendeur est payé ; sans réponse de la base, il l'est quand la vente s'enregistre, au démarrage suivant
+        if (due != null && finalized != null) {
+            owed.pay(due);
+        }
+        if (delivered != null) {
+            // une fois l'argent versé : le journal d'argent y rattache l'objet vendu
+            AuctionItem snapshot = new AuctionItem(auctionId, auction.getSellerUuid(), auction.getSellerName(), item.clone(), price,
+                auction.getListTimestamp(), auction.getExpireTimestamp());
+            fils.principal(() -> Bukkit.getPluginManager().callEvent(new AuctionItemPurchasedEvent(snapshot, buyer)));
         }
     }
 
     /**
      * @param toExpired l'objet est rangé aussi, dans les invendus de l'acheteur
+     * @param due       le prix dû au vendeur, ou null
      * @return vrai si l'annonce est supprimée et la vente écrite, faux si la réservation n'est plus la nôtre (rien
      *         n'a été écrit), null si la base n'a pas pu confirmer
      */
-    Boolean finalizePurchase(long auctionId, String token, Sale sale, boolean toExpired) {
+    Boolean finalizePurchase(long auctionId, String token, Sale sale, boolean toExpired, Owed due) {
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                boolean done = auctions.finalizePurchase(auctionId, token, sale, toExpired);
+                boolean done = auctions.finalizePurchase(auctionId, token, sale, toExpired, due);
                 // au deuxième essai, la réservation a pu partir avec le premier, enregistré juste après la vérification
                 return done || attempt > 0 && Boolean.TRUE.equals(auctions.isGone(auctionId));
             } catch (SQLException e) {
@@ -453,7 +456,8 @@ public final class SharedFlows {
         }
         long antiSnipe = config().getLong("bids.anti_snipe_seconds", 30);
         long extension = config().getLong("bids.anti_snipe_extension_seconds", 30);
-        fils.flux(() -> bidFlow(bidder, auctionId, amount, minIncrement, antiSnipe, extension, result));
+        String itemName = am.getItemNameForMessage(auction.getItemStack());
+        fils.flux(() -> bidFlow(bidder, auctionId, amount, minIncrement, antiSnipe, extension, itemName, result));
     }
 
     private void refuse(Player bidder, String key, Map<String, String> placeholders, Consumer<Boolean> result) {
@@ -461,17 +465,18 @@ public final class SharedFlows {
         result.accept(false);
     }
 
-    private void bidFlow(Player bidder, long auctionId, double amount, double minIncrement, long antiSnipe, long extension, Consumer<Boolean> result) {
+    private void bidFlow(Player bidder, long auctionId, double amount, double minIncrement, long antiSnipe, long extension, String itemName,
+                         Consumer<Boolean> result) {
         String token = UUID.randomUUID().toString();
         BidOutcome outcome;
         try {
-            outcome = auctions.placeBid(auctionId, bidder.getUniqueId(), bidder.getName(), amount, minIncrement, antiSnipe, extension, token);
+            outcome = auctions.placeBid(auctionId, bidder.getUniqueId(), bidder.getName(), amount, minIncrement, antiSnipe, extension, token, itemName);
         } catch (UncertainCommit e) {
             Boolean recorded = auctions.bidRecorded(token);
             if (Boolean.TRUE.equals(recorded)) {
                 outcome = (BidOutcome) e.result();
             } else if (Boolean.FALSE.equals(recorded)) {
-                refunded(bidder, amount, "bid_failed_retry", Map.of(), result);
+                refunded(bidder, amount, auctionId, itemName, "bid_failed_retry", Map.of(), result);
                 return;
             } else {
                 plugin.getLogger().severe("Critical error: bid of " + logPrice(amount) + " by " + bidder.getName() + " on auction " + auctionId
@@ -484,7 +489,7 @@ public final class SharedFlows {
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, "Bid on auction " + auctionId + " by " + bidder.getName() + " failed; refunded", e);
-            refunded(bidder, amount, "bid_failed_retry", Map.of(), result);
+            refunded(bidder, amount, auctionId, itemName, "bid_failed_retry", Map.of(), result);
             return;
         }
 
@@ -492,24 +497,24 @@ public final class SharedFlows {
             case OK -> {
             }
             case GONE -> {
-                refunded(bidder, amount, "item_not_found_or_expired", Map.of(), result);
+                refunded(bidder, amount, auctionId, itemName, "item_not_found_or_expired", Map.of(), result);
                 return;
             }
             case ENDED -> {
-                refunded(bidder, amount, "bid_auction_ended", Map.of(), result);
+                refunded(bidder, amount, auctionId, itemName, "bid_auction_ended", Map.of(), result);
                 return;
             }
             case OWN -> {
-                refunded(bidder, amount, "cannot_bid_own_item", Map.of(), result);
+                refunded(bidder, amount, auctionId, itemName, "cannot_bid_own_item", Map.of(), result);
                 return;
             }
             case ALREADY_HIGHEST -> {
-                refunded(bidder, amount, "already_highest_bidder", Map.of(), result);
+                refunded(bidder, amount, auctionId, itemName, "already_highest_bidder", Map.of(), result);
                 return;
             }
             case TOO_LOW -> {
                 double minRequired = outcome.minRequired();
-                refunded(bidder, amount, "bid_too_low", Map.of("min_bid", fils.principal(() -> economy().formatCurrency(minRequired))), result);
+                refunded(bidder, amount, auctionId, itemName, "bid_too_low", Map.of("min_bid", fils.principal(() -> economy().formatCurrency(minRequired))), result);
                 return;
             }
         }
@@ -517,15 +522,12 @@ public final class SharedFlows {
         AuctionItem row = outcome.auction();
         changed(auctionId);
         BidOutcome taken = outcome;
+        // L'enchérisseur remplacé est celui de la ligne verrouillée : sa mise est rendue une fois, sous la référence de celle-ci
+        if (taken.previousBidder() != null) {
+            owed.pay(Owed.of(token, auctionId, taken.previousBidder(), taken.previousBidderName(), taken.previousBid(), Owed.Reason.BID, itemName));
+        }
         fils.principal(() -> {
-            String itemName = am.getItemNameForMessage(row.getItemStack());
-            // L'enchérisseur remplacé est celui de la ligne verrouillée : remboursé une fois, ici
             if (taken.previousBidder() != null) {
-                OfflinePlayer previous = Bukkit.getOfflinePlayer(taken.previousBidder());
-                if (!economy().deposit(previous, taken.previousBid())) {
-                    plugin.getLogger().severe("Critical error: outbid " + taken.previousBidderName() + " (" + taken.previousBidder() + ") could not be refunded "
-                        + logPrice(taken.previousBid()) + " for auction " + auctionId + ". Refund by hand.");
-                }
                 notify(taken.previousBidder(), "bid_outbid", Map.of("item_name", itemName,
                     "amount", economy().formatCurrency(taken.previousBid())), "misc.sound_on_outbid");
             }
@@ -549,9 +551,10 @@ public final class SharedFlows {
     }
 
     /** Mise non prise (fil de flux) : l'argent mis de côté est rendu, puis le refus est dit au joueur. */
-    private void refunded(Player bidder, double amount, String key, Map<String, String> placeholders, Consumer<Boolean> result) {
+    private void refunded(Player bidder, double amount, long auctionId, String itemName, String key, Map<String, String> placeholders,
+                          Consumer<Boolean> result) {
+        owed.refund(bidder, amount, auctionId, Owed.Reason.BID, itemName);
         fils.principal(() -> {
-            economy().deposit(bidder, amount);
             if (bidder.isOnline()) {
                 messages().sendMessage(bidder, key, placeholders);
             }
@@ -593,15 +596,17 @@ public final class SharedFlows {
         Player sellerHere = local(listed.getSellerUuid());
         boolean returnDirect = !isStaffCancel && sellerHere != null && sellerHere.getInventory().firstEmpty() != -1;
         boolean server = listed.isServerAuction();
-        fils.flux(() -> cancelFlow(canceller, auctionId, reason, isStaffCancel, storedReason, returnDirect, server, done));
+        String itemName = am.getItemNameForMessage(listed.getItemStack());
+        fils.flux(() -> cancelFlow(canceller, auctionId, reason, isStaffCancel, storedReason, returnDirect, server, itemName, done));
     }
 
     private void cancelFlow(Player canceller, long auctionId, String reason, boolean isStaffCancel, String storedReason, boolean returnDirect,
-                            boolean server, Runnable done) {
+                            boolean server, String itemName, Runnable done) {
+        String ref = UUID.randomUUID().toString();
         AuctionItem removed;
         try {
             // Enchère du serveur : l'objet affiché n'est rangé chez personne
-            removed = auctions.cancel(auctionId, returnDirect || server ? null : new ExpiredEntry(now(), storedReason));
+            removed = auctions.cancel(auctionId, returnDirect || server ? null : new ExpiredEntry(now(), storedReason), ref, itemName);
         } catch (UncertainCommit e) {
             Boolean gone = auctions.isGone(auctionId);
             if (Boolean.TRUE.equals(gone)) {
@@ -626,16 +631,12 @@ public final class SharedFlows {
         changed(auctionId);
         AuctionItem row = removed;
         ItemStack itemToReturn = row.getItemStack();
+        // La meilleure mise, lue sur la ligne verrouillée
+        Owed refund = Owed.toBidder(row, ref, itemName);
         boolean returned = fils.principal(() -> {
             am.invalidateDialogs(auctionId);
-            String itemName = am.getItemNameForMessage(itemToReturn);
-            // Remboursement de l'offre en séquestre, lue sur la ligne verrouillée
-            if (row.isBid() && row.hasBid() && row.getHighestBidderUuid() != null) {
-                if (!economy().deposit(Bukkit.getOfflinePlayer(row.getHighestBidderUuid()), row.getHighestBid())) {
-                    plugin.getLogger().severe("Critical error: bidder " + row.getHighestBidderName() + " could not be refunded "
-                        + logPrice(row.getHighestBid()) + " after cancellation of auction " + auctionId + ". Refund by hand.");
-                }
-                notify(row.getHighestBidderUuid(), "bid_refunded_cancel", Map.of("item_name", itemName,
+            if (refund != null) {
+                notify(refund.player(), "bid_refunded_cancel", Map.of("item_name", itemName,
                     "amount", economy().formatCurrency(row.getHighestBid())), null);
             }
             boolean given = false;
@@ -683,6 +684,9 @@ public final class SharedFlows {
         if (returnDirect && !server && !returned) {
             toExpired(auctionId, row.getSellerUuid(), row.getSellerName(), itemToReturn);
         }
+        if (refund != null) {
+            owed.pay(refund);
+        }
     }
 
     // ------------------------------------------------------------------ échéances (fil de flux)
@@ -710,9 +714,10 @@ public final class SharedFlows {
             boolean[] presence = fils.principal(() -> new boolean[]{canReceiveNow(winner), local(candidate.getSellerUuid()) != null});
             boolean sellerNotified = presence[1];
             Settlement settlement;
+            String ref = UUID.randomUUID().toString();
             try {
                 settlement = auctions.settle(candidate.getId(), u -> u.equals(winner) && presence[0], u -> sellerNotified,
-                    row -> am.getItemNameForMessage(row.getItemStack()));
+                    row -> am.getItemNameForMessage(row.getItemStack()), ref);
             } catch (UncertainCommit e) {
                 Boolean gone = auctions.isGone(candidate.getId());
                 if (Boolean.TRUE.equals(gone)) {
@@ -720,7 +725,7 @@ public final class SharedFlows {
                 } else {
                     if (gone == null) {
                         plugin.getLogger().severe("Critical error: settlement of auction " + candidate.getId() + " not confirmed by the database. "
-                            + "If /shauctions release " + candidate.getId() + " says it was sold, pay the seller and give the item by hand.");
+                            + "If /shauctions release " + candidate.getId() + " says it was sold, check that the winner has the item.");
                     }
                     continue;
                 }
@@ -736,7 +741,7 @@ public final class SharedFlows {
             AuctionItem row = settlement.auction();
             changed(row.getId());
             if (settlement.kind() == SettleKind.AWARDED) {
-                award(settlement, item);
+                award(settlement, item, ref);
             } else {
                 expire(settlement, item);
             }
@@ -753,7 +758,7 @@ public final class SharedFlows {
         return player != null && player.getInventory().firstEmpty() != -1;
     }
 
-    private void award(Settlement settlement, ItemStack item) {
+    private void award(Settlement settlement, ItemStack item, String ref) {
         AuctionItem row = settlement.auction();
         long id = row.getId();
         double winningBid = row.getHighestBid();
@@ -761,12 +766,8 @@ public final class SharedFlows {
         String winnerName = row.getHighestBidderName() != null ? row.getHighestBidderName() : "?";
         // Enchère du serveur : l'offre gagnante (déjà prélevée) n'est versée à personne
         boolean server = row.isServerAuction();
+        String itemName = am.getItemNameForMessage(item);
         boolean delivered = fils.principal(() -> {
-            String itemName = am.getItemNameForMessage(item);
-            if (!server && !economy().deposit(Bukkit.getOfflinePlayer(row.getSellerUuid()), winningBid)) {
-                plugin.getLogger().severe("Critical error: seller " + row.getSellerName() + " (" + row.getSellerUuid() + ") could not be paid "
-                    + logPrice(winningBid) + " for won auction " + id + ". Pay by hand.");
-            }
             am.invalidateDialogs(id);
             boolean given = true;
             if (!settlement.winnerToExpired()) {
@@ -797,9 +798,6 @@ public final class SharedFlows {
                 notify(row.getSellerUuid(), "bid_sold_to_winner", Map.of("item_name", itemName,
                     "price", economy().formatCurrency(winningBid), "buyer", winnerName), "misc.sound_on_sell");
             }
-            AuctionItem snapshot = new AuctionItem(id, row.getSellerUuid(), row.getSellerName(), item.clone(), winningBid, row.getListTimestamp(),
-                row.getExpireTimestamp(), AuctionItem.TYPE_BID, winningBid, winnerUuid, row.getHighestBidderName());
-            Bukkit.getPluginManager().callEvent(new AuctionItemPurchasedEvent(snapshot, local(winnerUuid)));
             plugin.getLogger().info(String.format("ENCHÈRE REMPORTÉE: %s remporte %d x %s pour %s (vendeur %s, ID %d).",
                 winnerName, item.getAmount(), itemName, economy().formatCurrency(winningBid), row.getSellerName(), id));
             return given;
@@ -808,6 +806,14 @@ public final class SharedFlows {
         if (!delivered) {
             toExpired(id, winnerUuid, winnerName, item);
         }
+        Owed due = Owed.toSeller(row, winningBid, ref, itemName);
+        if (due != null) {
+            owed.pay(due);
+        }
+        // une fois l'argent versé : le journal d'argent y rattache l'objet vendu
+        AuctionItem snapshot = new AuctionItem(id, row.getSellerUuid(), row.getSellerName(), item.clone(), winningBid, row.getListTimestamp(),
+            row.getExpireTimestamp(), AuctionItem.TYPE_BID, winningBid, winnerUuid, row.getHighestBidderName());
+        fils.principal(() -> Bukkit.getPluginManager().callEvent(new AuctionItemPurchasedEvent(snapshot, local(winnerUuid))));
     }
 
     private void expire(Settlement settlement, ItemStack item) {

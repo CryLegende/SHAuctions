@@ -426,6 +426,11 @@ public class AuctionManager {
         return shared.blocked();
     }
 
+    /** Argent dû aux joueurs, que l'économie n'a pas encore pu verser. */
+    public OwedMoney owedMoney() {
+        return shared.owed();
+    }
+
     /** Ventes faites pendant l'absence de chaque vendeur connecté. */
     public OfflineSalesRecap offlineSales() {
         return offlineSales;

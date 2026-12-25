@@ -6,6 +6,7 @@ import org.Cry_Legende.sHAuctions.database.dao.ExpiredItemDAO;
 import org.Cry_Legende.sHAuctions.database.dao.SoldItemDAO;
 import org.Cry_Legende.sHAuctions.database.impl.MariaAuctionDAO;
 import org.Cry_Legende.sHAuctions.database.impl.MariaExpiredItemDAO;
+import org.Cry_Legende.sHAuctions.database.impl.MariaOwedDAO;
 import org.Cry_Legende.sHAuctions.database.impl.MariaSoldItemDAO;
 
 import java.sql.Connection;
@@ -22,6 +23,7 @@ public class DatabaseManager {
     private final SHAuctions plugin;
     private SharedDatabase shared;
     private MariaAuctionDAO mariaAuctions;
+    private MariaOwedDAO owed;
     private AuctionCache auctionCache;
     private SoldItemDAO soldItemDAO;
     private ExpiredItemDAO expiredItemDAO;
@@ -48,6 +50,7 @@ public class DatabaseManager {
             this.shared = opened;
             BinaryOperator<String> option = (path, def) -> plugin.getConfigManager().getString(path, def);
             this.mariaAuctions = new MariaAuctionDAO(opened, plugin.getLogger(), option);
+            this.owed = new MariaOwedDAO(opened);
             this.auctionCache = new AuctionCache(mariaAuctions, plugin.getLogger(), option);
             this.soldItemDAO = new MariaSoldItemDAO(opened, plugin.getLogger(), option);
             this.expiredItemDAO = new MariaExpiredItemDAO(opened, plugin.getLogger(), option);
@@ -74,6 +77,11 @@ public class DatabaseManager {
     /** Les opérations de l'HDV qui décident en base (réservation, mise, annulation, règlement). */
     public MariaAuctionDAO getSharedAuctions() {
         return mariaAuctions;
+    }
+
+    /** Argent dû aux joueurs, pas encore versé. */
+    public MariaOwedDAO getOwed() {
+        return owed;
     }
 
     /** Annonces en cours, lues en mémoire. */

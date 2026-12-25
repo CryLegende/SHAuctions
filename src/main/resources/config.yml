@@ -46,12 +46,14 @@
 #   /shauctions skip [enchere|vente]
 #                                Retire du planning la prochaine enchère ou vente du serveur prévue (la prochaine
 #                                des deux sans précision).
-#   /shauctions blocked          Annonces bloquées, avec leur numéro et la raison : le serveur s'est coupé au milieu
-#                                d'une vente ou d'un achat, elles ne se voient plus dans /hdv.
-#   /shauctions release <numéro> [relist|sold|pay]
-#                                Dit ce que la base sait d'une annonce, et la débloque si c'est sûr. Dans le doute rien n'est
-#                                fait : la réponse donne l'argent des deux joueurs avant l'achat et les suites possibles
-#                                (relist : remise en vente, sold : vente conclue, pay : vente conclue et vendeur payé).
+#   /shauctions blocked          Annonces bloquées, avec leur numéro et la raison (le serveur s'est coupé au milieu d'une vente
+#                                ou d'un achat, elles ne se voient plus dans /hdv), et argent que l'économie n'a pas encore pu
+#                                verser à un joueur.
+#   /shauctions release <numéro> [relist|sold|pay|clear]
+#                                Dit ce que la base sait d'une annonce, la débloque si c'est sûr et verse l'argent qui attend.
+#                                Dans le doute rien n'est fait : la réponse donne l'argent du joueur juste avant et les suites
+#                                possibles (relist : remise en vente, sold : vente conclue, pay : argent versé, clear : argent
+#                                déjà reçu).
 #
 #  PERMISSIONS
 #  ----------------------------------------------------------------------------
@@ -593,3 +595,8 @@ logs:
   deblocages:
     file: "staff"
     format: "%staff% -> annonce bloquée %id% de %seller% (%amount% x %item%, prix %price%, acheteur %buyer%) : %result%"
+  # Argent dû à un joueur que l'économie n'a pas pu verser tout de suite (%staff% : SHAuctions quand personne n'a rien tapé).
+  # Variables : %staff%, %player%, %id% (annonce), %item%, %price%, %result%.
+  argent-du:
+    file: "staff"
+    format: "%staff% -> argent dû à %player% (annonce %id%, %item%, %price%) : %result%"

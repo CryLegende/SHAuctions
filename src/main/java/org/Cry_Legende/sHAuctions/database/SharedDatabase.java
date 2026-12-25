@@ -27,6 +27,7 @@ public final class SharedDatabase {
     public static final String WANTED = "shauctions_wanted";
     public static final String BIDS = "shauctions_bids";
     public static final String FOLLOWS = "shauctions_follows";
+    public static final String OWED = "shauctions_owed";
     /** Écrit dans la colonne server, et dans claimed_by pour une mise en vente (un achat y met son acheteur) : la base ne sert qu'à un serveur. */
     public static final String SERVER = "local";
 
@@ -133,7 +134,6 @@ public final class SharedDatabase {
                 + "claimed_by VARCHAR(32) NULL,"
                 + "claimed_at BIGINT NULL,"
                 + "buyer_money DOUBLE NULL,"
-                + "seller_money DOUBLE NULL,"
                 + "PRIMARY KEY (id),"
                 + "KEY idx_auctions_type_expire (type, expire_timestamp),"
                 + "KEY idx_auctions_seller (seller_uuid),"
@@ -200,6 +200,22 @@ public final class SharedDatabase {
                 + "PRIMARY KEY (id),"
                 + "UNIQUE KEY uq_bids_token (token),"
                 + "KEY idx_bids_auction (auction_id)"
+                + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+            // Argent dû à un joueur, pas encore versé : écrit dans la même transaction que ce qui le fait naître.
+            creer(c, st, "CREATE TABLE IF NOT EXISTS " + OWED + " ("
+                + "ref CHAR(36) NOT NULL,"
+                + "auction_id BIGINT NOT NULL,"
+                + "player_uuid CHAR(36) NOT NULL,"
+                + "player_name VARCHAR(32) NOT NULL,"
+                + "amount DOUBLE NOT NULL,"
+                + "reason VARCHAR(16) NOT NULL,"
+                + "item TEXT NOT NULL,"
+                + "created_at BIGINT NOT NULL,"
+                + "claim_token CHAR(36) NULL,"
+                + "claimed_at BIGINT NULL,"
+                + "money_before DOUBLE NULL,"
+                + "PRIMARY KEY (ref),"
+                + "KEY idx_owed_auction (auction_id)"
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
         }
     }

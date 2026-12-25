@@ -30,6 +30,7 @@ public class PlayerJoinListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        plugin.getAuctionManager().owedMoney().joined(player);
 
         if (plugin.getConfigManager().getBoolean("offline_sales.notify_on_join", true)) {
             long salesDelay = Math.max(0L, plugin.getConfigManager().getLong("offline_sales.notification_delay_ticks_on_join", 80L));
