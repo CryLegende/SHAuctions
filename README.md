@@ -6,7 +6,7 @@
 
 *Hôtel des ventes (/hdv) : ventes directes et enchères, invendus, historique et annulation par le staff.*
 
-<img src="https://img.shields.io/badge/Paper-26.3-f2a900?style=for-the-badge" alt="Paper 26.3"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
+<img src="https://img.shields.io/badge/Paper-26.4-f2a900?style=for-the-badge" alt="Paper 26.4"> <img src="https://img.shields.io/badge/Java-25-e76f00?style=for-the-badge" alt="Java 25"> <img src="https://img.shields.io/badge/SkyHand-Opale-3aa655?style=for-the-badge" alt="SkyHand Opale">
 
 </div>
 
@@ -151,6 +151,8 @@ Java 25 et Maven :
 ```bash
 mvn clean package
 ```
+
+Le pom parent et les classes communes viennent de [SHSocle](https://github.com/CryLegende/SHSocle) : `mvn install` dans son dossier avant la première compilation.
 
 Le jar est généré dans `target/`. Les tests tournent sans serveur : planning du serveur (1 à 3 enchères et ventes par jour, plage horaire, écarts, planning relu après redémarrage), durées et prix affichés, cache des annonces et tri par prix, recherche dans l'historique, objets comparés (vrais objets du serveur), enchères suivies, et les règles « une seule fois » avec de vraies courses entre fils (une seule réservation, chaque mise remplacée remboursée une fois, échéance réglée une fois, invendu récupéré une fois, annonce débloquée une fois, argent dû versé une fois). Ces derniers tournent sur H2 en mode MariaDB, ou sur une vraie base MariaDB jetable avec `SHAU_TEST_URL`, `SHAU_TEST_USER`, `SHAU_TEST_PASSWORD`.
 
