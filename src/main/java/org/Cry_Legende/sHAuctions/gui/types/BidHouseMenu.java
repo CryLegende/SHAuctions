@@ -15,6 +15,7 @@ import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 import org.Cry_Legende.sHAuctions.util.PriceFormatterUtil;
 import org.Cry_Legende.sHAuctions.util.TimeUtil;
 
+import org.Cry_Legende.socle.Voile;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -100,6 +101,9 @@ public class BidHouseMenu extends AbstractMenu {
     /** L'objet mis aux enchères, avec le nom et les lignes du menu pour ce joueur. */
     private ItemStack display(AuctionItem auctionItem, GuiItemDefinition bidItemFormat) {
         boolean isStaff = viewer.hasPermission("shauctions.cancel.others");
+        // Déjà la meilleure offre : miser est refusé tant que personne ne surenchérit
+        boolean leading = viewer.getUniqueId().equals(auctionItem.getHighestBidderUuid());
+        boolean canBid = !leading && !viewer.getUniqueId().equals(auctionItem.getSellerUuid());
         ItemStack originalItemFromAuction = auctionItem.getItemStack();
         ItemStack displayItem;
         if (originalItemFromAuction == null) {
@@ -144,6 +148,14 @@ public class BidHouseMenu extends AbstractMenu {
                         if (!isStaff) continue;
                         line = line.replace("{staff}", "");
                     }
+                    if (line.contains("{encherir}")) {
+                        if (!canBid) continue;
+                        line = line.replace("{encherir}", "");
+                    }
+                    if (line.contains("{en_tete}")) {
+                        if (!leading) continue;
+                        line = line.replace("{en_tete}", "");
+                    }
                     if (line.contains("{suivi}")) {
                         finalLore.addAll(plugin.getSuivis().lignes(viewer, auctionItem));
                     } else if (line.contains("{ItemLore}")) {
@@ -159,7 +171,7 @@ public class BidHouseMenu extends AbstractMenu {
             meta.setLore(finalLore);
             displayItem.setItemMeta(meta);
         }
-        return displayItem;
+        return leading ? Voile.poser(viewer, displayItem, null) : displayItem;
     }
 
     private Map<String, String> getItemSpecificPlaceholders(AuctionItem auctionItem) {

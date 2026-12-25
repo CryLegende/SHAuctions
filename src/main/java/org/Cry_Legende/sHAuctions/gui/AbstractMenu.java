@@ -9,6 +9,7 @@ import org.Cry_Legende.sHAuctions.util.Fils;
 import org.Cry_Legende.sHAuctions.util.ItemUtil;
 import org.Cry_Legende.sHAuctions.util.PlaceholderUtil;
 
+import org.Cry_Legende.socle.Voile;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -119,6 +120,7 @@ public abstract class AbstractMenu implements InventoryHolder {
         this.inventory = Bukkit.createInventory(this, menuDefinition.getSize(), title);
 
         initializeItems(); // Remplit this.inventory (appelle populateStaticItems à la fin)
+        Voile.montrer(viewer);
         viewer.openInventory(this.inventory);
         guiManager.getOpenMenus().put(viewer.getUniqueId(), this);
 

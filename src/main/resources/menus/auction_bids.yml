@@ -43,7 +43,10 @@ auction_item_format:
     - "&fVendeur : &x&F&F&E&2&5&9{OwnerName}"
     - "&fSe termine dans : &x&F&F&E&2&5&9{RemainingTime}"
     - ""
-    - "&7&o(( &e&oCliquez pour enchérir &7&o))"
+    # {encherir} : ligne montrée si le joueur peut miser. {en_tete} : montrée si sa mise est déjà la meilleure ; l'objet se voile alors
+    # de blanc, comme une perle de l'End qui se recharge
+    - "{encherir}&7&o(( &e&oCliquez pour enchérir &7&o))"
+    - "{en_tete}&7&o(( &a&oVous avez déjà la meilleure offre &7&o))"
     # {suivi} : suivre l'enchère d'un clic droit, lignes suivi_lore_* de messages.yml
     - "{suivi}"
     # {staff} : ligne montrée seulement à ceux qui ont shauctions.cancel.others
