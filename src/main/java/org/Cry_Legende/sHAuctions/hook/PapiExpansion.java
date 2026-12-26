@@ -2,6 +2,7 @@ package org.Cry_Legende.sHAuctions.hook;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.Cry_Legende.sHAuctions.SHAuctions;
+import org.Cry_Legende.socle.Variables;
 import org.bukkit.OfflinePlayer;
 
 /**
@@ -25,6 +26,12 @@ public final class PapiExpansion extends PlaceholderExpansion {
         PapiExpansion expansion = new PapiExpansion(plugin);
         expansion.register();
         return expansion::unregister;
+    }
+
+    /** Un texte sans joueur, ses placeholders remplis ; vide si le plugin qui les donne n'est pas là. */
+    public static String text(String text) {
+        String filled = Variables.remplacer(null, text);
+        return filled.equals(text) ? "" : filled;
     }
 
     @Override

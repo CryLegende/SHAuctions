@@ -1,5 +1,7 @@
 package org.Cry_Legende.sHAuctions.dialog;
 
+import org.Cry_Legende.socle.Montants;
+import java.math.BigDecimal;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.registry.data.dialog.ActionButton;
 import io.papermc.paper.registry.data.dialog.DialogBase;
@@ -393,20 +395,10 @@ public final class DialogManager {
         }
     }
 
-    /**
-     * Même lecture du montant qu'au chat (virgule décimale, espaces ignorés, strictement positif), avec en plus le
-     * refus de NaN et de l'infini, que le chemin chat laisse passer.
-     */
+    /** Un montant écrit par un joueur, dans une fenêtre, une commande ou le chat (« 50k », « 1,5M », « 50 000 »). Null s'il ne se lit pas. */
     public static Double parseAmount(String raw) {
-        try {
-            double value = Double.parseDouble(raw.replace(",", ".").replace(" ", ""));
-            if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) {
-                return null;
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        BigDecimal value = Montants.lire(raw);
+        return value == null ? null : value.doubleValue();
     }
 
     /** Mêmes caractères que le chat de Minecraft : ni § ni caractères de contrôle. */

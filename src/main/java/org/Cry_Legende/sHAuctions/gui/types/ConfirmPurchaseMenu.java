@@ -201,6 +201,7 @@ public class ConfirmPurchaseMenu extends AbstractMenu {
         placeholders.put("{Price}", PriceFormatterUtil.formatPrice(itemToDisplay.getPrice()));
         placeholders.put("{CurrencySymbol}", configManager.getString("economy.currency_symbol", "$"));
         placeholders.put("{OwnerName}", itemToDisplay.getSellerName());
+        placeholders.put("{OwnerTitle}", plugin.titleOf(itemToDisplay.getSellerName()));
         placeholders.put("{RemainingTime}", TimeUtil.formatDuration(itemToDisplay.getExpireTimestamp() - (System.currentTimeMillis() / 1000L)));
         placeholders.put("{AuctionID}", String.valueOf(itemToDisplay.getId()));
         // Ajoutez d'autres placeholders spécifiques si le YML de confirm_purchase les utilise

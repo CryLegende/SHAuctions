@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAuctions.command.subcommands;
 
+import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.ConfigManager;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
@@ -82,11 +83,8 @@ public class SellCommand implements SubCommand {
 
     /** Prix écrit par le joueur, {@code NaN} s'il ne se lit pas : il est alors refusé avec les limites. */
     static double price(String raw) {
-        try {
-            return Double.parseDouble(raw);
-        } catch (NumberFormatException e) {
-            return Double.NaN;
-        }
+        Double price = DialogManager.parseAmount(raw);
+        return price == null ? Double.NaN : price;
     }
 
     @Override

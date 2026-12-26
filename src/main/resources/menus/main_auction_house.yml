@@ -59,7 +59,7 @@ auction_item_format:
     - "&f&m                                       &r"
     - ""
     - "&fPrix : &x&F&F&E&2&5&9{Price} {CurrencySymbol}"
-    - "&fVendeur : &x&F&F&E&2&5&9{OwnerName}"
+    - "&fVendeur : {OwnerTitle}&x&F&F&E&2&5&9{OwnerName}"
     - "&fExpire dans : &x&F&F&E&2&5&9{RemainingTime}"
     - ""
     - "&7&o(( &e&oCliquez pour acheter &7&o))"

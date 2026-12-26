@@ -70,7 +70,7 @@ invalid_duration_format: '&7&l« &c&lSH &8&l» &7Durée invalide. Format : &cXjX
 item_blacklisted: '&7&l« &c&lSH &8&l» &7Cet item (&c%item_name%&7) ne peut pas être
   vendu à l''hôtel des ventes.'
 no_item_in_hand: '&7&l« &c&lSH &8&l» &7Vous ne tenez aucun item dans votre main.'
-sell_usage: '&7&l« &b&lSH &8&l» &7Usage: &b/hdv sell <prix> [durée] &7(ex: &b1h30m
+sell_usage: '&7&l« &b&lSH &8&l» &7Usage: &b/hdv sell <prix> [durée] &7(ex: &b50k&7, &b1h30m
   &7ou &b12 &7= 12h)'
 item_listed_successfully: '&7&l« &a&lSH &8&l» &7Votre item &a%item_name% &7a été mis
   en vente pour &a%price% &7pendant &a%duration%&7.'
@@ -287,7 +287,7 @@ dialogues:
     valider: '&a&lMettre en vente'
     annuler: '&c&lAnnuler'
     # %min% et %max% : limites de prix de config.yml ; erreur-minimum sert quand il n'y a pas de maximum
-    erreur-prix: '&cPrix invalide : écrivez un nombre, par exemple 2500.'
+    erreur-prix: '&cPrix invalide : écrivez un nombre, par exemple 2500, 50k ou 1,5M.'
     erreur-limites: '&cLe prix doit être entre %min% et %max% %monnaie%.'
     erreur-minimum: '&cLe prix doit être d''au moins %min% %monnaie%.'
   # Recherche dans l'historique : ses ventes et ses achats (corps), ou tout l'historique du serveur (corps-global)
@@ -324,7 +324,7 @@ dialogues:
     valider: '&c&lAnnuler l''annonce'
     annuler: '&7Retour'
   erreurs:
-    montant-invalide: '&cMontant invalide : saisissez un nombre positif (ex : 2500).'
+    montant-invalide: '&cMontant invalide : saisissez un nombre positif (ex : 2500, 50k, 1,5M).'
     raison-vide: '&cLa raison ne peut pas être vide.'
     raison-invalide: '&cRaison invalide : %max% caractères maximum, sans caractère spécial.'
 

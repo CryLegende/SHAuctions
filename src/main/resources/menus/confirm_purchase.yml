@@ -15,7 +15,7 @@ items:
       - "{ItemLore}"
       - "&f&m                                       &r"
       - "&fPrix : &e{Price} {CurrencySymbol}"
-      - "&fVendeur : &e{OwnerName}"
+      - "&fVendeur : {OwnerTitle}&e{OwnerName}"
       - "&fExpire dans : &e{RemainingTime}"
       - "&f&m                                       &r"
     action:

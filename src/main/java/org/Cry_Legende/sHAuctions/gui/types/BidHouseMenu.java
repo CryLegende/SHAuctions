@@ -181,6 +181,7 @@ public class BidHouseMenu extends AbstractMenu {
         placeholders.put("{ItemName}", itemNameForPlaceholder != null ? itemNameForPlaceholder : "");
         placeholders.put("{CurrencySymbol}", configManager.getString("economy.currency_symbol", "$"));
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
+        placeholders.put("{OwnerTitle}", plugin.titleOf(auctionItem.getSellerName()));
         placeholders.put("{SellerUUID}", auctionItem.getSellerUuid().toString());
         placeholders.put("{ListTime}", TimeUtil.formatDate(auctionItem.getListTimestamp()));
         placeholders.put("{ExpireTime}", TimeUtil.formatDate(auctionItem.getExpireTimestamp()));

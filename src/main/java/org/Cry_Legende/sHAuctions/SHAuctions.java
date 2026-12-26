@@ -35,6 +35,7 @@ import org.Cry_Legende.sHAuctions.vente.FenetreVente;
 
 import org.Cry_Legende.socle.DialogBlindness;
 import org.Cry_Legende.socle.Socle;
+import org.bukkit.ChatColor;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -192,6 +193,17 @@ public class SHAuctions extends JavaPlugin {
                 getLogger().log(Level.WARNING, "PlaceholderAPI : placeholder %shauctions_absence% indisponible.", e);
             }
         }
+    }
+
+    /** Le titre d'un joueur, devant son pseudo dans les menus ({OwnerTitle}) : misc.owner_title de config.yml. Vide sans titre. */
+    public String titleOf(String name) {
+        String text = papi == null ? "" : configManager.getString("misc.owner_title", "");
+        if (text.isEmpty()) {
+            return "";
+        }
+        // une valeur de menu se met telle quelle : ses couleurs doivent déjà être celles du jeu
+        return ChatColor.translateAlternateColorCodes('&', PapiExpansion.text(text.replace("{name}", name))
+                .replaceAll("&#([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])([0-9A-Fa-f])", "&x&$1&$2&$3&$4&$5&$6"));
     }
 
     @Override

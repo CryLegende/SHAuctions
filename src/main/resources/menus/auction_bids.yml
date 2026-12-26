@@ -40,7 +40,7 @@ auction_item_format:
     - "&fMise actuelle : &x&F&F&E&2&5&9{CurrentBid}"
     - "&fMeilleur enchérisseur : &x&F&F&E&2&5&9{HighestBidder}"
     - "&fMise minimale : &x&F&F&E&2&5&9{NextMinBid} {CurrencySymbol}"
-    - "&fVendeur : &x&F&F&E&2&5&9{OwnerName}"
+    - "&fVendeur : {OwnerTitle}&x&F&F&E&2&5&9{OwnerName}"
     - "&fSe termine dans : &x&F&F&E&2&5&9{RemainingTime}"
     - ""
     # {encherir} : ligne montrée si le joueur peut miser. {en_tete} : montrée si sa mise est déjà la meilleure ; l'objet se voile alors

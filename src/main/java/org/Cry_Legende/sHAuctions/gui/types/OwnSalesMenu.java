@@ -178,6 +178,7 @@ public class OwnSalesMenu extends AbstractMenu {
         placeholders.put("{RemainingTime}", TimeUtil.formatDuration(auctionItem.getExpireTimestamp() - (System.currentTimeMillis() / 1000L)));
         placeholders.put("{AuctionID}", String.valueOf(auctionItem.getId()));
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
+        placeholders.put("{OwnerTitle}", plugin.titleOf(auctionItem.getSellerName()));
         // Placeholders spécifiques aux enchères (utilisés par les lignes {bid} du lore).
         placeholders.put("{StartingPrice}", PriceFormatterUtil.formatPrice(auctionItem.getStartingPrice()));
         placeholders.put("{CurrentBid}", auctionItem.hasBid()

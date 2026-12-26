@@ -432,6 +432,8 @@ misc:
   sound_on_follow_end: "BLOCK_NOTE_BLOCK_HARP;0.5;1.2"
   # Action refusée, jouée avec les messages listés juste en dessous
   sound_refus: "ENTITY_VILLAGER_NO;0.6;1.0"
+  # {OwnerTitle} des menus : le titre du vendeur, {name} est son pseudo (vide : aucun titre)
+  owner_title: "%shtitres_titre_de_{name}%"
   # Messages (clés de messages.yml) qui font entendre le son de refus à celui qui les reçoit
   sound_refus_messages:
     - no_permission

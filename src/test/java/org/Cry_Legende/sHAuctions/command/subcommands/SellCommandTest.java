@@ -12,7 +12,11 @@ class SellCommandTest {
     void prixEcritParLeJoueur() {
         assertEquals(1500, SellCommand.price("1500"));
         assertEquals(12.5, SellCommand.price("12.5"));
-        for (String faux : new String[]{"abc", "", "50k", "NaN", "Infinity", "1e400"}) {
+        assertEquals(2_000_000, SellCommand.price("2m"));
+        assertEquals(1_500_000, SellCommand.price("1,5M"));
+        assertEquals(50_000, SellCommand.price("50k"));
+        assertEquals(1_000_000, SellCommand.price("1e6"));
+        for (String faux : new String[]{"abc", "", "NaN", "Infinity", "1e400"}) {
             assertFalse(Double.isFinite(SellCommand.price(faux)), faux);
         }
     }

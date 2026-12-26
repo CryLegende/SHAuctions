@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHAuctions.listener;
 
+import org.Cry_Legende.sHAuctions.dialog.DialogManager;
 import org.Cry_Legende.sHAuctions.SHAuctions;
 import org.Cry_Legende.sHAuctions.config.MessageManager;
 import org.Cry_Legende.sHAuctions.manager.ChatInputManager;
@@ -62,7 +63,7 @@ public class ChatInputListener implements Listener {
         final long auctionId = pending.getAuctionId();
 
         if (type == ChatInputManager.InputType.BID) {
-            final Double amount = parseAmount(raw);
+            final Double amount = DialogManager.parseAmount(raw);
             if (amount == null) {
                 // Saisie invalide (texte, NaN, infini, nul ou négatif) : on garde l'état en attente pour une nouvelle tentative.
                 messageManager.sendMessage(player, "bid_invalid_amount");
@@ -126,19 +127,6 @@ public class ChatInputListener implements Listener {
         return player.hasPermission("shauctions.bid") && auction != null && auction.isBid() && !auction.isExpired()
                 && !auction.getSellerUuid().equals(player.getUniqueId())
                 && !(auction.hasBid() && player.getUniqueId().equals(auction.getHighestBidderUuid()));
-    }
-
-    /** Montant saisi : virgule décimale et espaces tolérés, fini et strictement positif (sinon null). */
-    static Double parseAmount(String raw) {
-        try {
-            double value = Double.parseDouble(raw.replace(",", ".").replace(" ", ""));
-            if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) {
-                return null;
-            }
-            return value;
-        } catch (NumberFormatException e) {
-            return null;
-        }
     }
 
     private boolean isCancelKeyword(String message) {

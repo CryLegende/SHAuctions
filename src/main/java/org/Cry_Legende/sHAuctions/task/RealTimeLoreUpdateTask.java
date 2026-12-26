@@ -139,6 +139,7 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         placeholders.put("{Price}", PriceFormatterUtil.formatPrice(auctionItem.getPrice()));
         placeholders.put("{CurrencySymbol}", configManager.getString("economy.currency_symbol", "$"));
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
+        placeholders.put("{OwnerTitle}", plugin.titleOf(auctionItem.getSellerName()));
         placeholders.put("{ListTime}", TimeUtil.formatDate(auctionItem.getListTimestamp()));
         placeholders.put("{ExpireTime}", TimeUtil.formatDate(auctionItem.getExpireTimestamp()));
         placeholders.put("{RemainingTime}", remaining);
@@ -217,6 +218,7 @@ public class RealTimeLoreUpdateTask extends BukkitRunnable {
         placeholders.put("{ItemName}", itemNameForPlaceholder != null ? itemNameForPlaceholder : "");
         placeholders.put("{CurrencySymbol}", configManager.getString("economy.currency_symbol", "$"));
         placeholders.put("{OwnerName}", auctionItem.getSellerName());
+        placeholders.put("{OwnerTitle}", plugin.titleOf(auctionItem.getSellerName()));
         placeholders.put("{ListTime}", TimeUtil.formatDate(auctionItem.getListTimestamp()));
         placeholders.put("{ExpireTime}", TimeUtil.formatDate(auctionItem.getExpireTimestamp()));
         placeholders.put("{RemainingTime}", remaining);
